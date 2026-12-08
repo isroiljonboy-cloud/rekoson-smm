@@ -76,7 +76,7 @@ POST_TEMPLATES = {
         "🎉 AKSIYA — {name}!\n\n"
         "{product} xarid qilsangiz, keyingi xaridingizga chegirma!\n"
         "Aksiya faqat shu hafta amal qiladi — ulgurib qoling.\n\n"
-        "📍 {address_line}"
+        "{address_line}"
         "📲 Buyurtma: {phone}\n\n{hashtags}"
     ),
     ("delivery", "post"): (
@@ -156,7 +156,7 @@ POST_TEMPLATES = {
         "🎉 AKSIYA — {name}!\n\n"
         "{product} xarid qilsangiz, keyingi xaridingizga chegirma!\n"
         "Aksiya faqat shu hafta amal qiladi — ulgurib qoling.\n\n"
-        "📍 {address_line}"
+        "{address_line}"
         "📲 Buyurtma: {phone}\n\n"
         "📌 Aksiya xabarlari shu kanalda — obuna bo'lib qoling!"
     ),
@@ -194,7 +194,7 @@ POST_TEMPLATES = {
         "🎉 Do'stlar, aksiya boshlanadi!\n\n"
         "{name}da {product} xarid qilsangiz, keyingi xaridingizga chegirma! Faqat shu hafta.\n\n"
         "Kim aksiyadan foydalanmoqchi? 👍 bosib qo'ying — qancha odam qiziqayotganini bilaylik!\n\n"
-        "📍 {address_line}"
+        "{address_line}"
         "📲 {phone}\n\n"
         "📊 So'rovnoma g'oyasi: \"Qaysi aksiya sizga yoqadi? — 1) Chegirma 2) Sovg'a 3) 2 tasini ol, 3-si bepul\""
     ),
