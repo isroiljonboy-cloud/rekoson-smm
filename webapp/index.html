@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Rekoson SMM — cho'ntakdagi SMM bo'limi</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="/webapp/style.css">
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">Rekoson <span>SMM</span></div>
+    <p class="tagline">Oziq-ovqat biznesi uchun cho'ntakdagi SMM bo'limi</p>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="profile" class="active">🏠 Profil</button>
+    <button data-tab="post">✍️ Post</button>
+    <button data-tab="plan">🗓 Reja</button>
+    <button data-tab="hooks">🎬 Hooklar</button>
+    <button data-tab="mosi">🤖 Mosi</button>
+  </nav>
+
+  <!-- Profil -->
+  <section id="tab-profile" class="tab active">
+    <h2>Biznes profili</h2>
+    <p class="hint">Profilni to'ldiring — har bir post aynan sizning biznesingizga mos yoziladi.</p>
+    <label>Biznes nomi
+      <input id="p-name" type="text" placeholder="Masalan: Nodir Market">
+    </label>
+    <label>Nisha
+      <select id="p-niche">
+        <option value="grocery">Oziq-ovqat savdo do'koni</option>
+        <option value="food">Umumiy ovqatlanish maskani</option>
+        <option value="other">Boshqa biznes</option>
+      </select>
+    </label>
+    <label>Manzil
+      <input id="p-address" type="text" placeholder="Masalan: Shahrixon, maktab ro'parasida">
+    </label>
+    <label>Telefon
+      <input id="p-phone" type="tel" placeholder="+99893 577 32 72">
+    </label>
+    <label>Asosiy mahsulot / xizmat
+      <input id="p-product" type="text" placeholder="Masalan: yangi sabzavotlar, bolalar kiyimlari">
+    </label>
+    <button class="primary" id="save-profile">Saqlash</button>
+    <p class="saved" id="profile-saved" hidden>✅ Profil saqlandi</p>
+    <button class="link" id="fill-demo">Namuna to'ldirish (Nodir Market)</button>
+  </section>
+
+  <!-- Post generatori -->
+  <section id="tab-post" class="tab">
+    <h2>Post generatori</h2>
+    <p class="hint">Mavzu va formatni tanlang — tayyor post olasiz. Bepul tarif: haftasiga 3 ta post.</p>
+    <label>Mavzu
+      <select id="post-topic">
+        <option value="new">Yangi mahsulot / yangilik</option>
+        <option value="price">Narxlar</option>
+        <option value="promo">Aksiya / chegirma</option>
+        <option value="delivery">Eltib berish xizmati</option>
+        <option value="story">Mijoz hikoyasi / ishonch</option>
+      </select>
+    </label>
+    <label>Format
+      <select id="post-format">
+        <option value="post">Instagram post (rasm + caption)</option>
+        <option value="reels">Reels (video ssenariy)</option>
+        <option value="carousel">Karusel (bir necha slayd)</option>
+      </select>
+    </label>
+    <button class="primary" id="gen-post">Post yaratish</button>
+    <div class="result" id="post-result" hidden></div>
+    <button class="secondary" id="copy-post" hidden>Nusxalash</button>
+  </section>
+
+  <!-- Kontent reja -->
+  <section id="tab-plan" class="tab">
+    <h2>1 haftalik kontent reja</h2>
+    <p class="hint">5 ta post: har birining mavzusi va nimani sotishi yozilgan.</p>
+    <button class="primary" id="gen-plan">Rejani ko'rish</button>
+    <div class="result" id="plan-result" hidden></div>
+  </section>
+
+  <!-- Hooklar -->
+  <section id="tab-hooks" class="tab">
+    <h2>Hooklar kutubxonasi</h2>
+    <p class="hint">Reelsning birinchi 3 soniyasi — tomoshabinni to'xtatadigan jumla.</p>
+    <button class="primary" id="gen-hooks">Hooklarni ko'rish</button>
+    <div class="result" id="hooks-result" hidden></div>
+    <h3 class="sub">💰 Sotuv maslahatlari</h3>
+    <button class="secondary" id="gen-tips">Maslahatlarni ko'rish</button>
+    <div class="result" id="tips-result" hidden></div>
+  </section>
+
+  <!-- Mosi -->
+  <section id="tab-mosi" class="tab">
+    <h2>Mosi maslahati</h2>
+    <p class="hint">Men — sizning SMM menejeringiz o'rnida ishlaydigan maslahatchi. Biznesingizni bilaman, maslahatim ham shunga mos.</p>
+    <div class="chips">
+      <button data-q="Narxni qanday e'lon qilaman?">Narxni qanday e'lon qilaman?</button>
+      <button data-q="Reels uchun g'oya bering">Reels uchun g'oya bering</button>
+      <button data-q="Aksiyani qanday o'tkazaman?">Aksiyani qanday o'tkazaman?</button>
+      <button data-q="Direct'ga qanday javob beraman?">Direct'ga qanday javob beraman?</button>
+    </div>
+    <label>Savolingiz
+      <input id="mosi-q" type="text" placeholder="Savolingizni yozing...">
+    </label>
+    <button class="primary" id="ask-mosi">So'rash</button>
+    <div class="result" id="mosi-result" hidden></div>
+  </section>
+
+  <footer>
+    <p>Rekoson SMM · MVP · Bepul tarif: haftasiga 3 ta post</p>
+  </footer>
+</div>
+<script src="/webapp/app.js"></script>
+</body>
+</html>

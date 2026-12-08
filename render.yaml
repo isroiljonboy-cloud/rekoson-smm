@@ -1,0 +1,18 @@
+# Rekoson SMM — Render deploy sozlamasi (bitta bepul web-servis).
+# Servis bot webhook + Mini App + API ni birga beradi.
+services:
+  - type: web
+    name: rekoson-smm
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
+    envVars:
+      - key: BOT_TOKEN
+        sync: false # Render panelida qo'lda kiritiladi (token bu faylda bo'lmaydi!)
+      - key: WEBHOOK_URL
+        value: https://rekoson-smm.onrender.com
+      - key: WEBAPP_URL
+        value: https://rekoson-smm.onrender.com
+      - key: PYTHON_VERSION
+        value: "3.12"

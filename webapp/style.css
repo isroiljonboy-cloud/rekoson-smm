@@ -1,0 +1,86 @@
+:root {
+  --navy: #0b1f3a;
+  --navy-2: #12294d;
+  --turquoise: #14b8a6;
+  --turquoise-light: #2dd4bf;
+  --bg: #0b1f3a;
+  --card: #12294d;
+  --text: #eef4fb;
+  --muted: #9db4cc;
+  --border: #1e3a5f;
+  --amber: #f5b942;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.app { max-width: 560px; margin: 0 auto; padding: 16px 16px 32px; }
+
+header { text-align: center; margin-bottom: 16px; }
+.logo { font-size: 28px; font-weight: 800; letter-spacing: 0.5px; }
+.logo span { color: var(--turquoise-light); }
+.tagline { color: var(--muted); margin: 4px 0 0; font-size: 14px; }
+
+.tabs {
+  display: flex; gap: 6px; overflow-x: auto;
+  margin-bottom: 16px; padding-bottom: 4px;
+}
+.tabs button {
+  flex: 1 0 auto; padding: 9px 10px; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--card);
+  color: var(--text); font-size: 14px; cursor: pointer; white-space: nowrap;
+}
+.tabs button.active { background: var(--turquoise); border-color: var(--turquoise); color: #04222b; font-weight: 700; }
+
+.tab { display: none; }
+.tab.active { display: block; }
+
+h2 { font-size: 20px; margin: 0 0 6px; }
+h3.sub { font-size: 16px; margin: 20px 0 8px; }
+.hint { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+
+label { display: block; margin-bottom: 12px; font-size: 14px; font-weight: 600; }
+input, select {
+  width: 100%; margin-top: 5px; padding: 11px 12px;
+  border-radius: 10px; border: 1px solid var(--border);
+  background: var(--navy-2); color: var(--text); font-size: 15px;
+}
+input:focus, select:focus { outline: 2px solid var(--turquoise); }
+
+button.primary, button.secondary {
+  width: 100%; padding: 12px; border-radius: 12px; border: none;
+  font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 4px;
+}
+button.primary { background: var(--turquoise); color: #04222b; }
+button.secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+button.link {
+  background: none; border: none; color: var(--turquoise-light);
+  font-size: 14px; cursor: pointer; margin-top: 10px; padding: 4px 0;
+}
+.saved { color: var(--turquoise-light); font-weight: 600; }
+
+.result {
+  margin-top: 14px; padding: 14px; border-radius: 12px;
+  background: var(--card); border: 1px solid var(--border);
+  white-space: pre-wrap; word-wrap: break-word; font-size: 15px;
+}
+.result h4 { margin: 0 0 6px; color: var(--turquoise-light); }
+.result .day { border-bottom: 1px solid var(--border); padding: 8px 0; }
+.result .day:last-child { border-bottom: none; }
+.result .sells { color: var(--amber); font-size: 14px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.chips button {
+  padding: 8px 12px; border-radius: 20px; font-size: 13px; cursor: pointer;
+  background: var(--card); color: var(--text); border: 1px solid var(--border);
+}
+
+footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 24px; }
