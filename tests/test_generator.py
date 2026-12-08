@@ -36,6 +36,33 @@ class TestGenerator(unittest.TestCase):
                 post = generate_post(PROFILE, topic, fmt)
                 self.assertTrue(post["text"].strip(), f"{topic}/{fmt} bo'sh")
 
+    def test_telegram_formats_all_topics(self):
+        for topic in ("new", "price", "promo", "delivery", "story"):
+            for fmt in ("tg_channel", "tg_group"):
+                post = generate_post(PROFILE, topic, fmt)
+                self.assertTrue(post["text"].strip(), f"{topic}/{fmt} bo'sh")
+                # Placeholderlar to'ldirilgan bo'lishi kerak
+                self.assertIn("Nodir Market", post["text"], f"{topic}/{fmt} nom")
+                self.assertIn("+99893 577 32 72", post["text"], f"{topic}/{fmt} telefon")
+                self.assertNotIn("{name}", post["text"])
+                self.assertNotIn("{phone}", post["text"])
+                self.assertNotIn("{product}", post["text"])
+                self.assertTrue(post["sells"], f"{topic}/{fmt} sells bo'sh")
+
+    def test_telegram_channel_is_announcement_style(self):
+        post = generate_post(PROFILE, "new", "tg_channel")
+        self.assertIn("Buyurtma", post["text"])
+        self.assertEqual(post["format"], "Telegram kanal posti (e'lon)")
+
+    def test_telegram_group_ends_with_question(self):
+        for topic in ("new", "price", "promo", "delivery", "story"):
+            post = generate_post(PROFILE, topic, "tg_group")
+            self.assertIn("?", post["text"], f"{topic}/tg_group savol yo'q")
+        self.assertEqual(
+            generate_post(PROFILE, "new", "tg_group")["format"],
+            "Telegram guruh posti (muhokama)",
+        )
+
     def test_post_without_profile_does_not_crash(self):
         post = generate_post({}, "new", "post")
         self.assertTrue(post["text"].strip())

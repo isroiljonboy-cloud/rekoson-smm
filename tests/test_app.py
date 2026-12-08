@@ -61,6 +61,21 @@ class TestApp(unittest.TestCase):
         )
         self.assertEqual(r.status_code, 400)
 
+    def test_api_post_telegram_formats(self):
+        for fmt in ("tg_channel", "tg_group"):
+            r = self.client.post(
+                "/api/post",
+                json={"profile": PROFILE, "topic": "promo", "format": fmt},
+            )
+            self.assertEqual(r.status_code, 200)
+            data = r.get_json()
+            self.assertTrue(data["ok"])
+            self.assertIn("Nodir Market", data["post"]["text"])
+            self.assertIn("+99893 577 32 72", data["post"]["text"])
+        page = self.client.get("/").get_data(as_text=True)
+        self.assertIn("tg_channel", page)
+        self.assertIn("tg_group", page)
+
     def test_api_plan_hooks_tips_mosi(self):
         r = self.client.post("/api/plan", json={"profile": PROFILE})
         self.assertEqual(len(r.get_json()["plan"]["days"]), 5)

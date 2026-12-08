@@ -137,6 +137,81 @@ POST_TEMPLATES = {
         "5-slayd (CTA): \"Do'konda ko'ring yoki Telegram'da buyurtma bering 📲 {phone}\"\n\n"
         "{hashtags}"
     ),
+    # --- Telegram kanal posti: e'lon uslubida, qisqa, pin qilishga mos ---
+    ("new", "tg_channel"): (
+        "📢 YANGILIK — {name}\n\n"
+        "{product} endi javonda! Sifatli, arzon va hamyonbob. {address_line}"
+        "Bugun kelib ko'ring — yangi mahsulotni birinchi bo'lib siz oling!\n\n"
+        "👉 Buyurtma berish: {phone}"
+    ),
+    ("price", "tg_channel"): (
+        "💲 Hafta narxlari — {name}\n\n"
+        "Bugungi narxlarimiz ochiq va hamyonbop:\n"
+        "• {product} — narxini so'rang, aytamiz\n"
+        "• Kundalik zarur mahsulotlar — arzon narxda\n\n"
+        "Narxlar har hafta yangilanadi. Savol bo'lsa — shu kanalga yozing!\n\n"
+        "📲 {phone}"
+    ),
+    ("promo", "tg_channel"): (
+        "🎉 AKSIYA — {name}!\n\n"
+        "{product} xarid qilsangiz, keyingi xaridingizga chegirma!\n"
+        "Aksiya faqat shu hafta amal qiladi — ulgurib qoling.\n\n"
+        "📍 {address_line}"
+        "📲 Buyurtma: {phone}\n\n"
+        "📌 Aksiya xabarlari shu kanalda — obuna bo'lib qoling!"
+    ),
+    ("delivery", "tg_channel"): (
+        "🛵 {name} — uyga eltib berish!\n\n"
+        "Telegram orqali buyurtma bering — 1 soatda yetkazib beramiz.\n"
+        "Yangi mahsulotlar, arzon narxlar, sifat kafolati.\n\n"
+        "👉 Buyurtma: {phone}"
+    ),
+    ("story", "tg_channel"): (
+        "❤️ Mijozlarimiz nima deydi?\n\n"
+        "\"{name} — mahallamizning sevimli do'koni. Har doim yangi mahsulot, "
+        "arzon narx va samimiy xizmat.\"\n\n"
+        "Siz ham keling — o'zingiz baho bering! 🛒\n\n"
+        "📲 {phone}"
+    ),
+    # --- Telegram guruh posti: samimiy, muloqotga chaqiruvchi, savol bilan ---
+    ("new", "tg_group"): (
+        "Salom, do'stlar! 👋\n\n"
+        "{name}da yangilik bor — {product} endi javonda! "
+        "Kim allaqachon ko'rib ulgurdi? 😊\n\n"
+        "Bugun kelib ko'ring — fikringizni shu yerda yozing, hammamiz o'qiyamiz!\n\n"
+        "📲 {phone}\n\n"
+        "💬 Savol: yangi mahsulotlardan qaysi birini birinchi sinab ko'rmoqchisiz? Izohda yozing!"
+    ),
+    ("price", "tg_group"): (
+        "Do'stlar, hafta narxlarini e'lon qilamiz 💲\n\n"
+        "{name}da bugun:\n"
+        "• {product} — narxini so'rang, aytamiz\n"
+        "• Kundalik zarur mahsulotlar — hamyonbop narxda\n\n"
+        "Narxlar sizga ma'qulmi? Qaysi mahsulot narxini bilmoqchisiz — yozing, javob beramiz! 👇\n\n"
+        "📲 {phone}"
+    ),
+    ("promo", "tg_group"): (
+        "🎉 Do'stlar, aksiya boshlanadi!\n\n"
+        "{name}da {product} xarid qilsangiz, keyingi xaridingizga chegirma! Faqat shu hafta.\n\n"
+        "Kim aksiyadan foydalanmoqchi? 👍 bosib qo'ying — qancha odam qiziqayotganini bilaylik!\n\n"
+        "📍 {address_line}"
+        "📲 {phone}\n\n"
+        "📊 So'rovnoma g'oyasi: \"Qaysi aksiya sizga yoqadi? — 1) Chegirma 2) Sovg'a 3) 2 tasini ol, 3-si bepul\""
+    ),
+    ("delivery", "tg_group"): (
+        "Do'stlar, bir savol: bozorga borishga vaqtingiz yetadimi? 🙂\n\n"
+        "{name} endi uyga eltib beradi! Telegram'da buyurtma qoldiring — 1 soatda yetkazamiz 🛵\n\n"
+        "Siz eltib berish xizmatidan foydalanganmisiz? Tajribangizni yozing — nima yoqdi, nimani yaxshilash kerak? 👇\n\n"
+        "📲 Buyurtma: {phone}"
+    ),
+    ("story", "tg_group"): (
+        "Do'stlar, bugun sizning fikringiz kerak ❤️\n\n"
+        "\"{name} — mahallamizning sevimli do'koni\" — bu so'zlarni mijozlarimizdan eshitdik. "
+        "Siz ham biz haqimizda nima deysiz?\n\n"
+        "Izohda yozing: bizda sizga eng ko'p nima yoqadi — narxmi, sifatmi, xizmatmi? 👇\n\n"
+        "📲 {phone}\n\n"
+        "📊 So'rovnoma g'oyasi: \"Bizda sizga nima yoqadi? — 1) Arzon narx 2) Yangi mahsulotlar 3) Tezkor eltib berish\""
+    ),
 }
 
 TOPIC_NAMES = {
@@ -151,6 +226,8 @@ FORMAT_NAMES = {
     "post": "Instagram post (rasm + caption)",
     "reels": "Reels (video ssenariy)",
     "carousel": "Karusel (bir necha slayd)",
+    "tg_channel": "Telegram kanal posti (e'lon)",
+    "tg_group": "Telegram guruh posti (muhokama)",
 }
 
 HASHTAGS = {
