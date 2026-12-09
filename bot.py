@@ -88,6 +88,72 @@ def _send_menu(chat_id: int) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Kutib olish voronkasi — yangi foydalanuvchini bepul qiymatdan obunaga olib borish
+# 1. /start (yangi) -> xush kelibsiz + 3 ta bepul post taklifi
+# 2. Namuna / Tariflar -> ishonch
+# 3. Profil -> birinchi bepul post -> limit tugaganda Start taklifi
+# ---------------------------------------------------------------------------
+WELCOME_TEXT = (
+    "👋 <b>Assalomu alaykum! Rekoson SMM — cho'ntakdagi SMM bo'limingiz!</b>\n\n"
+    "Do'kon yoki kafengiz uchun har hafta tayyor postlar, kontent reja "
+    "va sotuv maslahatlari — siz faqat joylaysiz.\n\n"
+    "🎁 <b>Hozir bepul:</b> haftasiga 3 ta tayyor post + 1 haftalik reja namunasi.\n"
+    "🤖 <b>Mosi maslahatchi:</b> narx, aksiya, Direct javoblari bo'yicha savolingizga javob beradi.\n\n"
+    "Boshlash uchun biznes profilingizni to'ldiring — 1 daqiqa kifoya."
+)
+
+PRICING_TEXT = (
+    "💰 <b>Tariflar</b>\n\n"
+    "🆓 <b>Bepul:</b> haftasiga 3 ta post + reja namunasi.\n\n"
+    "⭐ <b>Start — 149 000 so'm/oy</b>\n"
+    "Haftasiga 5 ta post, to'liq kontent reja, hooklar, Mosi maslahati.\n"
+    "Kuniga ~5 000 so'm — bitta non narxida do'koningiz har kuni mijozlar oldida.\n\n"
+    "👑 <b>Biznes — 299 000 so'm/oy</b>\n"
+    "Start'dagi hammasiga qo'shimcha: haftalik hisobot va aksiya mexanikalari.\n\n"
+    "To'lov hozircha karta o'tkazmasi orqali. Obuna uchun Mosi'ga yozing — "
+    "savolingizni shu botda qoldiring."
+)
+
+SAMPLE_POST_TEXT = (
+    "👀 <b>Namuna post — Nodir Market uslubida</b>\n\n"
+    "🛒 <b>Bugun do'konimizda yangi mahsulotlar keldi!</b>\n\n"
+    "Yangi sabzavotlar, non va sut mahsulotlari — barchasi bugun ertalab yetkazildi. "
+    "Mahallamiz do'koni sifatida sifat va arzon narxga kafolat beramiz.\n\n"
+    "📍 Shahrixon, maktab ro'parasida\n"
+    "📲 Buyurtma uchun Direct'ga yozing — eltib beramiz!\n\n"
+    "📊 Viral ball: 72/100 — hook kuchli, lekin narx qo'shsangiz yana yuqori bo'ladi.\n\n"
+    "Sizning do'koningiz uchun ham shunday postlar — 1 daqiqada profil to'ldiring, "
+    "birinchi postingizni hozir oling."
+)
+
+
+def _send_welcome(chat_id: int) -> None:
+    buttons = [
+        [("🎁 3 ta bepul post olish", "welcome_start")],
+        [("👀 Namuna post ko'rish", "welcome_sample")],
+        [("💰 Tariflar", "welcome_pricing")],
+    ]
+    send_message(chat_id, WELCOME_TEXT, _keyboard(buttons))
+
+
+def _send_pricing(chat_id: int) -> None:
+    buttons = [
+        [("🎁 3 ta bepul post olish", "welcome_start")],
+        [("⬅️ Asosiy menyu", "menu")],
+    ]
+    send_message(chat_id, PRICING_TEXT, _keyboard(buttons))
+
+
+def _send_sample(chat_id: int) -> None:
+    buttons = [
+        [("🎁 3 ta bepul post olish", "welcome_start")],
+        [("💰 Tariflar", "welcome_pricing")],
+        [("⬅️ Asosiy menyu", "menu")],
+    ]
+    send_message(chat_id, SAMPLE_POST_TEXT, _keyboard(buttons))
+
+
+# ---------------------------------------------------------------------------
 # Profil suhbati
 # ---------------------------------------------------------------------------
 PROFILE_STEPS = [
@@ -137,7 +203,10 @@ def _finish_profile(chat_id: int, user_id: int, profile: dict) -> None:
         f"📲 {profile.get('phone', '')}\n"
         f"🛒 {profile.get('product', '')}\n\n"
         "Endi <b>Post generatori</b>dan tayyor post oling — "
-        "hamma matn shu profilga mos yoziladi."
+        "hamma matn shu profilga mos yoziladi.\n\n"
+        "🎁 Sizda bu hafta <b>3 ta bepul post</b> bor — birinchi postni hozir oling.\n"
+        "Haftasiga 5 ta post va haftalik hisobot kerak bo'lsa, "
+        "<b>Start — 149 000 so'm/oy</b>."
     )
     send_message(chat_id, text, _webapp_keyboard())
 
@@ -170,8 +239,11 @@ def _deliver_post(chat_id: int, user_id: int) -> None:
         send_message(
             chat_id,
             "🆓 Bepul limit tugadi — bu hafta 3 ta post oldingiz.\n\n"
-            "Pulli obuna tez kunda ishga tushadi. Hozircha "
-            "<b>Kontent reja</b> va <b>Hooklar</b> bo'limlari ochiq!",
+            "⭐ <b>Start — 149 000 so'm/oy:</b> haftasiga 5 ta post, "
+            "to'liq kontent reja, hooklar, Mosi maslahati.\n"
+            "👑 <b>Biznes — 299 000 so'm/oy:</b> Start + haftalik hisobot.\n\n"
+            "Obuna uchun Mosi'ga yozing — savolingizni shu botda qoldiring. "
+            "Hozircha <b>Kontent reja</b> va <b>Hooklar</b> bo'limlari ochiq!",
             _webapp_keyboard(),
         )
         return
@@ -409,7 +481,12 @@ def handle_update(update: dict) -> None:
         profile.pop("_topic", None)
         profile.pop("_format", None)
         save_profile(user_id, profile)
-        _send_menu(chat_id)
+        # Yangi foydalanuvchi (/start, profili yo'q) -> kutib olish voronkasi;
+        # mavjud foydalanuvchi yoki /menu -> to'g'ridan-to'g'ri menyu.
+        if text == "/start" and not profile.get("name"):
+            _send_welcome(chat_id)
+        else:
+            _send_menu(chat_id)
         return
 
     if text == "/hafta":
@@ -478,6 +555,12 @@ def _handle_callback(chat_id: int, user_id: int, data: str) -> None:
         profile.pop("_state", None)
         save_profile(user_id, profile)
         _send_menu(chat_id)
+    elif data == "welcome_start":
+        _start_profile(chat_id, user_id)
+    elif data == "welcome_sample":
+        _send_sample(chat_id)
+    elif data == "welcome_pricing":
+        _send_pricing(chat_id)
     elif data == "profile":
         _start_profile(chat_id, user_id)
     elif data.startswith("niche:"):

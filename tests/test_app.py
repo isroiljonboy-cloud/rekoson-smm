@@ -222,6 +222,39 @@ class TestApp(unittest.TestCase):
         self.assertEqual(len(SENT_MESSAGES), 1)
         self.assertIn("Rekoson SMM", SENT_MESSAGES[0]["payload"]["text"])
 
+    def test_welcome_funnel_new_user(self):
+        """Yangi foydalanuvchi /start -> xush kelibsiz voronkasi, namuna va tariflar ishlaydi."""
+        user = {"id": 333, "first_name": "Test"}
+        chat = {"id": 333, "type": "private"}
+
+        def send(text=None, data=None, uid=1):
+            update = {"update_id": uid, "message": {"message_id": uid, "chat": chat, "from": user}}
+            if data:
+                update = {
+                    "update_id": uid,
+                    "callback_query": {
+                        "id": str(uid),
+                        "from": user,
+                        "message": {"chat": chat},
+                        "data": data,
+                    },
+                }
+            else:
+                update["message"]["text"] = text
+            return self.client.post("/webhook", json=update)
+
+        send(text="/start", uid=1)
+        self.assertEqual(len(SENT_MESSAGES), 1)
+        self.assertIn("Hozir bepul", SENT_MESSAGES[-1]["payload"]["text"])
+        self.assertIn("haftasiga 3 ta tayyor post", SENT_MESSAGES[-1]["payload"]["text"])
+        send(data="welcome_sample", uid=2)
+        self.assertIn("Namuna post", SENT_MESSAGES[-1]["payload"]["text"])
+        send(data="welcome_pricing", uid=3)
+        self.assertIn("149 000", SENT_MESSAGES[-1]["payload"]["text"])
+        self.assertIn("299 000", SENT_MESSAGES[-1]["payload"]["text"])
+        send(data="welcome_start", uid=4)
+        self.assertIn("Biznesingiz nomi", SENT_MESSAGES[-1]["payload"]["text"])
+
     def test_webhook_full_profile_flow(self):
         user = {"id": 222, "first_name": "Test"}
         chat = {"id": 222, "type": "private"}
