@@ -32,8 +32,11 @@ from generator import (
     TOPIC_NAMES,
     generate_plan,
     generate_post,
+    generate_trial_reel,
     get_hooks,
     mosi_answer,
+    score_virality,
+    trial_verdict,
 )
 from telegram_api import call_api
 
@@ -117,6 +120,39 @@ def api_mosi():
     if not question.strip():
         return jsonify({"ok": False, "error": "Savol bo'sh"}), 400
     return jsonify({"ok": True, "answer": mosi_answer(question, _profile_from_request(data))})
+
+
+@app.route("/api/trial", methods=["POST"])
+def api_trial():
+    data = request.get_json(force=True, silent=True) or {}
+    topic = (data.get("topic") or "").strip()
+    if not topic:
+        return jsonify({"ok": False, "error": "Mavzu bo'sh"}), 400
+    return jsonify(
+        {"ok": True, "trial": generate_trial_reel(_profile_from_request(data), topic)}
+    )
+
+
+@app.route("/api/trial-verdict", methods=["POST"])
+def api_trial_verdict():
+    data = request.get_json(force=True, silent=True) or {}
+    try:
+        views = int(data.get("views", 0))
+        likes = int(data.get("likes", 0))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "Ko'rishlar va like'lar son bo'lishi kerak"}), 400
+    if views < 0 or likes < 0:
+        return jsonify({"ok": False, "error": "Sonlar manfiy bo'lmaydi"}), 400
+    return jsonify({"ok": True, "verdict": trial_verdict(views, likes)})
+
+
+@app.route("/api/score", methods=["POST"])
+def api_score():
+    data = request.get_json(force=True, silent=True) or {}
+    text = data.get("text", "")
+    if not str(text).strip():
+        return jsonify({"ok": False, "error": "Matn bo'sh"}), 400
+    return jsonify({"ok": True, "score": score_virality(str(text))})
 
 
 # ---------------------------------------------------------------------------

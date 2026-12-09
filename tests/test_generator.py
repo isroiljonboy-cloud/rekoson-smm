@@ -86,6 +86,76 @@ class TestGenerator(unittest.TestCase):
         fallback = mosi_answer("salom", PROFILE)
         self.assertIn("Nodir Market", fallback)
 
+    def test_viral_score_range_and_tips(self):
+        from generator import score_virality
+
+        for text in ("Salom", "Bugun aksiya!", "Narxlar — 15000 so'm. Bugun buyurtma bering!"):
+            result = score_virality(text)
+            self.assertGreaterEqual(result["score"], 0)
+            self.assertLessEqual(result["score"], 100)
+            self.assertTrue(result["tips"])
+
+    def test_viral_score_rewards_question_and_numbers(self):
+        from generator import score_virality
+
+        weak = score_virality("Bugun do'konda yangiliklar bor.")
+        strong = score_virality(
+            "Bugun do'konda nima yangi? 15 ta mahsulot — atigi 15000 so'm! Bugun buyurtma bering!"
+        )
+        self.assertGreater(strong["score"], weak["score"])
+
+    def test_generate_post_includes_score(self):
+        post = generate_post(PROFILE, "promo", "post")
+        self.assertIn("score", post)
+        self.assertGreaterEqual(post["score"]["score"], 0)
+        self.assertLessEqual(post["score"]["score"], 100)
+
+    def test_scenario_format_all_topics(self):
+        from generator import FORMAT_NAMES
+
+        self.assertIn("scenario", FORMAT_NAMES)
+        for topic in ("new", "price", "promo", "delivery", "story"):
+            post = generate_post(PROFILE, topic, "scenario")
+            self.assertIn("0–3 s", post["text"], f"{topic}/scenario hook yo'q")
+            self.assertIn("Ovozli matn", post["text"], f"{topic}/scenario ovoz yo'q")
+            self.assertIn("Ekrandagi matn", post["text"], f"{topic}/scenario ekran yo'q")
+
+    def test_trial_reel_structure(self):
+        from generator import generate_trial_reel
+
+        trial = generate_trial_reel(PROFILE, "Shanba aksiyasi")
+        self.assertEqual(len(trial["hooks"]), 3)
+        for hook in trial["hooks"]:
+            self.assertGreaterEqual(hook["score"], 0)
+            self.assertLessEqual(hook["score"], 100)
+            self.assertTrue(hook["text"])
+        self.assertEqual(len(trial["scenario"]), 5)
+        for shot in trial["scenario"]:
+            self.assertIn("time", shot)
+            self.assertIn("voiceover", shot)
+            self.assertIn("onscreen", shot)
+        self.assertIn("Nodir Market", trial["caption"])
+        self.assertGreaterEqual(len(trial["checklist"]), 3)
+
+    def test_trial_verdict_branches(self):
+        from generator import trial_verdict
+
+        good = trial_verdict(1200, 45)
+        self.assertEqual(good["verdict"], "publish")
+        self.assertEqual(good["views"], 1200)
+        wait = trial_verdict(300, 6)
+        self.assertEqual(wait["verdict"], "wait")
+        rework = trial_verdict(150, 1)
+        self.assertEqual(rework["verdict"], "rework")
+        empty = trial_verdict(0, 0)
+        self.assertEqual(empty["verdict"], "wait")
+
+    def test_plan_days_include_score(self):
+        plan = generate_plan(PROFILE)
+        for day in plan["days"]:
+            self.assertIn("score", day)
+            self.assertGreaterEqual(day["score"]["score"], 0)
+
     def test_free_limit_constant(self):
         self.assertEqual(FREE_POSTS_PER_WEEK, 3)
 

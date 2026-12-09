@@ -128,6 +128,64 @@ POST_TEMPLATES = {
         "5-slayd (CTA): \"Narxlar ro'yxatini Telegram'da oling 📲 {phone}\"\n\n"
         "{hashtags}"
     ),
+    # --- Reels ssenariy (15–30 s, kadrma-kadr): ekrandagi + ovozli matn ---
+    ("new", "scenario"): (
+        "🎬 Reels ssenariy — \"Yangi mahsulot\" (25 s)\n\n"
+        "0–3 s (HOOK): \"{name}da bugun yangi mahsulot keldi — ko'rib chiqing!\"\n"
+        "3–8 s: {product}ni javonda yaqindan ko'rsatish\n"
+        "8–15 s: Mahsulotning foydasi — nima uchun aynan shu?\n"
+        "15–20 s: Narx va sifatni taqqoslash, sotuvchi tabassumi\n"
+        "20–25 s (CTA): \"Bugun keling yoki Telegram'da buyurtma bering! 📲 {phone}\"\n\n"
+        "Ekrandagi matn: \"YANGI ✨ {product}\"\n"
+        "Ovozli matn: \"Bugun {name}da yangilik — {product} endi javonda. "
+        "Sifatli, arzon, hamyonbob. Keling, ko'ring!\"\n"
+        "Tavsif: {name}da yangiliklar! {hashtags}"
+    ),
+    ("price", "scenario"): (
+        "🎬 Reels ssenariy — \"Hafta narxlari\" (20 s)\n\n"
+        "0–3 s (HOOK): \"Bu narxlarni ko'rib, ishonmaysiz!\"\n"
+        "3–8 s: {product} va narx yorlig'ini yaqindan ko'rsatish\n"
+        "8–14 s: 3 ta eng arzon mahsulotni sanab o'tish\n"
+        "14–20 s (CTA): \"Narxlar ro'yxatini Telegram'da oling 📲 {phone}\"\n\n"
+        "Ekrandagi matn: \"HAFTA NARXLARI 💲\"\n"
+        "Ovozli matn: \"{name}da hafta narxlari: {product} — hamyonbop narxda. "
+        "Narxlar har hafta yangilanadi, kuzatib boring!\"\n"
+        "Tavsif: Hafta narxlari — {name}. {hashtags}"
+    ),
+    ("promo", "scenario"): (
+        "🎬 Reels ssenariy — \"Aksiya\" (20 s)\n\n"
+        "0–3 s (HOOK): \"Faqat shu hafta — {name}da aksiya!\"\n"
+        "3–8 s: {product}ni aksiya narxida ko'rsatish\n"
+        "8–14 s: Avval/keyin narxni solishtirish\n"
+        "14–20 s (CTA): \"Ulgurib qoling! 📲 {phone}\"\n\n"
+        "Ekrandagi matn: \"AKSIYA 🎉 FAQAT SHU HAFTA\"\n"
+        "Ovozli matn: \"{name}da aksiya: {product} xarid qilsangiz, keyingi "
+        "xaridingizga chegirma! Faqat shu hafta — ulgurib qoling!\"\n"
+        "Tavsif: {name}da aksiya! {hashtags}"
+    ),
+    ("delivery", "scenario"): (
+        "🎬 Reels ssenariy — \"Eltib berish\" (25 s)\n\n"
+        "0–3 s (HOOK): \"Bozorga borishga vaqt yo'qmi? Biz o'zimiz olib kelamiz! 🛵\"\n"
+        "3–8 s: Telegram'da buyurtma qanday beriladi — telefon ekrani\n"
+        "8–15 s: Mahsulotlar yig'iladi, sumkaga solinadi\n"
+        "15–20 s: Kuryer yo'lga chiqadi, eshik oldida yetkazish\n"
+        "20–25 s (CTA): \"Bugun buyurtma bering — 1 soatda yetkazamiz! 📲 {phone}\"\n\n"
+        "Ekrandagi matn: \"TEZKOR ELTIB BERISH 🛵\"\n"
+        "Ovozli matn: \"{name} endi uyga eltib beradi! Telegram'da buyurtma "
+        "qoldiring — 1 soatda yetkazib beramiz.\"\n"
+        "Tavsif: {name} — uyga eltib berish xizmati. {hashtags}"
+    ),
+    ("story", "scenario"): (
+        "🎬 Reels ssenariy — \"Mijoz hikoyasi\" (20 s)\n\n"
+        "0–3 s (HOOK): \"Mijozlarimiz nima uchun qayta keladi?\"\n"
+        "3–10 s: Do'kon ichini ko'rsatish — yangi mahsulotlar, toza javonlar\n"
+        "10–16 s: Mijoz fikri: \"{name} — mahallamizning sevimli do'koni\"\n"
+        "16–20 s (CTA): \"Siz ham keling — o'zingiz baho bering! 📲 {phone}\"\n\n"
+        "Ekrandagi matn: \"MIJOZLARIMIZ NIMA DEYDI? ❤️\"\n"
+        "Ovozli matn: \"{name} — mahallamizning sevimli do'koni. Har doim yangi "
+        "mahsulot, arzon narx va samimiy xizmat. Siz ham keling!\"\n"
+        "Tavsif: Mijozlarimiz fikri — {name}. {hashtags}"
+    ),
     ("new", "carousel"): (
         "🖼 Karusel — \"Yangi kolleksiya\" (5 slayd)\n\n"
         "1-slayd (muqova): \"Yangi kelgan mahsulotlar ✨ — {name}\"\n"
@@ -225,6 +283,7 @@ TOPIC_NAMES = {
 FORMAT_NAMES = {
     "post": "Instagram post (rasm + caption)",
     "reels": "Reels (video ssenariy)",
+    "scenario": "Reels ssenariy (15–30 s, kadrma-kadr)",
     "carousel": "Karusel (bir necha slayd)",
     "tg_channel": "Telegram kanal posti (e'lon)",
     "tg_group": "Telegram guruh posti (muhokama)",
@@ -270,11 +329,206 @@ def generate_post(profile: dict, topic: str, fmt: str) -> dict:
         "delivery": "Qulaylikni sotadi — uyda o'tirib buyurtma berish.",
         "story": "Ishonchni sotadi — mijoz fikri yangi mijoz olib keladi.",
     }.get(topic, "")
+    text = _fill(profile, template)
     return {
         "topic": TOPIC_NAMES.get(topic, topic),
         "format": FORMAT_NAMES.get(fmt, fmt),
-        "text": _fill(profile, template),
+        "text": text,
         "sells": sells,
+        "score": score_virality(text),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Viral ball (0–100) — qoida asosidagi baholash
+# ---------------------------------------------------------------------------
+CTA_WORDS = (
+    "buyurtma", "keling", "yozing", "qo'ng'iroq", "telefon",
+    "bugun", "hozir", "oling", "bosib",
+)
+BENEFIT_WORDS = (
+    "arzon", "yangi", "bepul", "chegirma", "tez", "sifat", "sovg'a", "aksiya",
+)
+
+
+def score_virality(text: str) -> dict:
+    """Matnni 0–100 ball bilan baholaydi + 2–3 ta yaxshilash maslahati.
+
+    Omillar: hook kuchi (savol/undov birinchi jumlada), raqamlar,
+    harakatga chaqiruv (CTA), foyda so'zlari, optimal uzunlik, hashtag.
+    """
+    t = (text or "").strip()
+    low = t.lower()
+    first = t.split("\n")[0].strip() if t else ""
+    score = 40
+    factors: list[str] = []
+    if "?" in first:
+        score += 12
+        factors.append("Savol bilan boshlangan hook")
+    if "!" in first:
+        score += 8
+        factors.append("Hissiyotli hook (!)")
+    if any(ch.isdigit() for ch in t):
+        score += 10
+        factors.append("Raqam bor — aniq ma'lumot")
+    if any(w in low for w in CTA_WORDS):
+        score += 10
+        factors.append("Aniq harakatga chaqiruv (CTA) bor")
+    benefit_hits = sum(1 for w in BENEFIT_WORDS if w in low)
+    if benefit_hits:
+        score += min(10, benefit_hits * 5)
+        factors.append("Foyda so'zlari bor")
+    n = len(t)
+    if 80 <= n <= 400:
+        score += 10
+        factors.append("Uzunlik optimal")
+    elif n < 40:
+        score -= 10
+    elif n > 800:
+        score -= 10
+    if "#" in t:
+        score += 3
+    score = max(5, min(98, score))
+
+    tips: list[str] = []
+    if "?" not in first:
+        tips.append("Hookni savol bilan boshlang: \"Bilarmidingiz...?\"")
+    if not any(ch.isdigit() for ch in t):
+        tips.append("Raqam qo'shing — narx, muddat yoki son (masalan, \"15 daqiqada\").")
+    if not any(w in low for w in CTA_WORDS):
+        tips.append("Oxirida aniq CTA qo'shing: \"Bugun buyurtma bering\".")
+    if n > 400:
+        tips.append("Matnni qisqartiring — Reels'da qisqa matn ko'proq o'qiladi.")
+    if n < 40:
+        tips.append("Matn juda qisqa — mahsulot foydasi yoki narx haqida bitta jumla qo'shing.")
+    if not tips:
+        tips.append("Yaxshi! Hook kuchli — shu variantni sinov Reels'da tekshiring.")
+    return {"score": score, "factors": factors[:3], "tips": tips[:3]}
+
+
+# ---------------------------------------------------------------------------
+# Sinov Reels (trial Reels) — obunachilarga chiqmasdan avval sinash
+# ---------------------------------------------------------------------------
+TRIAL_CHECKLIST = [
+    "Instagram'da \"Trial Reel\" (sinov Reels) rejimini tanlang — u faqat obunachi bo'lmaganlarga ko'rinadi",
+    "Reelsni obunachilaringizga ko'rinmaydigan qilib joylang",
+    "24 soat kuting — statistika yig'ilsin",
+    "Ko'rishlar va like'lar sonini shu botga kiriting",
+    "Natija yaxshi bo'lsa — obunachilarga chiqaring, yomon bo'lsa — hookni almashtirib qayta sinang",
+]
+
+
+def generate_trial_reel(profile: dict, topic_text: str) -> dict:
+    """Sinov Reels to'plami: 3 ta hook (ball bilan), 15–30 s ssenariy,
+    caption va sinov checklisti."""
+    name = profile.get("name") or "Biznesingiz"
+    phone = profile.get("phone") or "telefon raqamingizni yozing"
+    product = profile.get("product") or "yangi mahsulotlarimiz"
+    niche = profile.get("niche") or "other"
+    topic = (topic_text or "").strip() or product
+    hashtags = HASHTAGS.get(niche, HASHTAGS["other"])
+
+    hook_texts = [
+        f"{topic} — 30 soniyada ko'rsataman!",
+        *get_hooks(niche)[:2],
+    ]
+    hooks = []
+    for h in hook_texts:
+        s = score_virality(h)
+        hooks.append(
+            {
+                "text": h,
+                "score": s["score"],
+                "reason": s["factors"][0] if s["factors"] else "Oddiy hook",
+                "tips": s["tips"][:1],
+            }
+        )
+
+    scenario = [
+        {
+            "time": "0–3 s",
+            "shot": f"HOOK: {hooks[0]['text']}",
+            "onscreen": "HOOK — TO'XTATADIGAN JUMLA",
+            "voiceover": hooks[0]["text"],
+        },
+        {
+            "time": "3–8 s",
+            "shot": f"{product}ni yaqindan ko'rsatish — sifat va narx",
+            "onscreen": topic.upper(),
+            "voiceover": f"Bugun {name}da — {topic}. Sifatli, arzon, hamyonbob.",
+        },
+        {
+            "time": "8–15 s",
+            "shot": "Foyda: nima uchun aynan shu mahsulot/xizmat?",
+            "onscreen": "NIMA UCHUN BIZ?",
+            "voiceover": "Nima uchun aynan biz? Yangi mahsulot, ochiq narx, samimiy xizmat.",
+        },
+        {
+            "time": "15–25 s",
+            "shot": "Mijoz fikri yoki do'kon ichidan kadrlar",
+            "onscreen": "MIJOZLARIMIZ NIMA DEYDI? ❤️",
+            "voiceover": "Mijozlarimiz qayta keladi — chunki narx ham, sifat ham joyida.",
+        },
+        {
+            "time": "25–30 s",
+            "shot": f"CTA: telefon va Telegram — {phone}",
+            "onscreen": "BUGUN BUYURTMA BERING 📲",
+            "voiceover": f"Bugun buyurtma bering — {phone}. Keling, kutamiz!",
+        },
+    ]
+    caption = (
+        f"{topic} ✨\n\n"
+        f"{name} — sifat, arzon narx va samimiy xizmat. "
+        f"Buyurtma: {phone}\n\n{hashtags}"
+    )
+    return {
+        "topic": topic,
+        "hooks": hooks,
+        "scenario": scenario,
+        "caption": caption,
+        "checklist": TRIAL_CHECKLIST,
+    }
+
+
+def trial_verdict(views: int, likes: int) -> dict:
+    """Sinov statistikasiga xulosa: obunachilarga chiqarish, kutish yoki
+    qayta ishlash."""
+    if views <= 0:
+        return {
+            "verdict": "wait",
+            "title": "⏳ Hali erta",
+            "text": "Ko'rishlar soni 0 — 24 soat kuting, statistika yig'ilsin.",
+            "views": views,
+            "likes": likes,
+            "rate": 0.0,
+        }
+    rate = likes / views * 100
+    if views >= 500 and rate >= 3:
+        verdict, title = "publish", "✅ Obunachilarga chiqaring!"
+        text = (
+            f"{views} ko'rish, {likes} like ({rate:.1f}%) — a'lo natija! "
+            "Bu Reels obunachilaringizga ham yoqadi — asosiy lentaga chiqaring."
+        )
+    elif views >= 200 and rate >= 1.5:
+        verdict, title = "wait", "🟡 Yana 24 soat kuzating"
+        text = (
+            f"{views} ko'rish, {likes} like ({rate:.1f}%) — o'rtacha natija. "
+            "Yana bir kun kuting: ko'rishlar o'ssa — chiqaring, o'smasa — hookni almashtiring."
+        )
+    else:
+        verdict, title = "rework", "🔄 Qayta ishlash kerak"
+        text = (
+            f"{views} ko'rish, {likes} like ({rate:.1f}%) — hook kuchsiz chiqdi. "
+            "Boshqa hook bilan qayta sinang: savol bering yoki narxni ayting. "
+            "Sinov Reels'da yangi variant yarating."
+        )
+    return {
+        "verdict": verdict,
+        "title": title,
+        "text": text,
+        "views": views,
+        "likes": likes,
+        "rate": round(rate, 1),
     }
 
 
@@ -302,6 +556,7 @@ def generate_plan(profile: dict) -> dict:
                 "topic": title,
                 "sells": post["sells"],
                 "text": post["text"],
+                "score": post["score"],
             }
         )
     return {"business": name, "days": days}

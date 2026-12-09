@@ -24,11 +24,23 @@ from generator import (
     TOPIC_NAMES,
     generate_plan,
     generate_post,
+    generate_trial_reel,
     get_hooks,
     mosi_answer,
+    score_virality,
+    trial_verdict,
     week_key,
 )
-from storage import bump_usage, get_profile, get_usage, save_profile
+from storage import (
+    approve_day,
+    bump_usage,
+    get_approved,
+    get_plan_override,
+    get_profile,
+    get_usage,
+    save_profile,
+    set_plan_override,
+)
 from telegram_api import answer_callback, send_message
 
 WEBAPP_URL = os.environ.get("WEBAPP_URL", "")
@@ -57,6 +69,8 @@ def _webapp_keyboard() -> dict:
     kb = [[{"text": "🏠 Biznes profili", "callback_data": "profile"}],
           [{"text": "✍️ Post generatori", "callback_data": "post"},
            {"text": "🗓 Kontent reja", "callback_data": "plan"}],
+          [{"text": "🎬 Sinov Reels", "callback_data": "trial"},
+           {"text": "🗓 Hafta rejasi", "callback_data": "week"}],
           [{"text": "🎬 Hooklar", "callback_data": "hooks"},
            {"text": "💰 Sotuv maslahatlari", "callback_data": "tips"}],
           [{"text": "🤖 Mosi maslahati", "callback_data": "mosi"}]]
@@ -163,10 +177,14 @@ def _deliver_post(chat_id: int, user_id: int) -> None:
         return
     bump_usage(user_id, week_key())
     post = generate_post(profile, topic, fmt)
+    score = post["score"]
+    tips_text = "\n".join(f"• {t}" for t in score["tips"])
     text = (
         f"✅ <b>{post['topic']} — {post['format']}</b>\n\n"
         f"{post['text']}\n\n"
         f"🎯 <i>Bu post nimani sotadi?</i> {post['sells']}\n\n"
+        f"📊 <b>Viral ball: {score['score']}/100</b>\n"
+        f"{tips_text}\n\n"
         f"📊 Bu hafta ishlatildi: {used + 1}/{FREE_POSTS_PER_WEEK} ta post."
     )
     send_message(chat_id, text, _webapp_keyboard())
@@ -195,7 +213,8 @@ def _send_hooks(chat_id: int, user_id: int) -> None:
     hooks = get_hooks(niche)
     lines = ["🎬 <b>Hooklar — Reelsning birinchi 3 soniyasi</b>\n"]
     for i, hook in enumerate(hooks, 1):
-        lines.append(f"{i}. \"{hook}\"")
+        score = score_virality(hook)["score"]
+        lines.append(f"{i}. \"{hook}\" — 📊 {score}/100")
     lines.append(
         "\nHook — tomoshabinni to'xtatadigan birinchi jumla. "
         "Reelsni shu jumladan boshlang."
@@ -208,6 +227,139 @@ def _send_tips(chat_id: int) -> None:
     for tip in SALES_TIPS:
         lines.append(f"<b>{tip['title']}</b>\n{tip['text']}\n")
     send_message(chat_id, "\n".join(lines), _webapp_keyboard())
+
+
+# ---------------------------------------------------------------------------
+# Sinov Reels (trial Reels)
+# ---------------------------------------------------------------------------
+def _ask_trial(chat_id: int, user_id: int) -> None:
+    profile = get_profile(user_id)
+    profile["_state"] = "trial_topic"
+    save_profile(user_id, profile)
+    send_message(
+        chat_id,
+        "🎬 <b>Sinov Reels</b>\n\n"
+        "Reels avval obunachi bo'lmaganlarga ko'rsatiladi — "
+        "natija yaxshi bo'lsa, keyin asosiy lentaga chiqarasiz.\n\n"
+        "Reels mavzusini yoki kadr tavsifini yozing. Masalan:\n"
+        "• Yangi kelgan nonushta mahsulotlari\n"
+        "• Shanba aksiyasi — 2 tasini ol, 3-si bepul\n"
+        "• Kuryer eltib berish xizmati",
+        _back_keyboard(),
+    )
+
+
+def _deliver_trial(chat_id: int, user_id: int, topic_text: str) -> None:
+    profile = get_profile(user_id)
+    trial = generate_trial_reel(profile, topic_text)
+    lines = [f"🎬 <b>Sinov Reels — {trial['topic']}</b>\n"]
+    lines.append("<b>3 ta hook varianti:</b>")
+    for i, hook in enumerate(trial["hooks"], 1):
+        lines.append(
+            f"{i}. \"{hook['text']}\" — 📊 {hook['score']}/100 ({hook['reason']})"
+        )
+    lines.append("\n<b>📹 Ssenariy (15–30 s):</b>")
+    for shot in trial["scenario"]:
+        lines.append(
+            f"<b>{shot['time']}</b> — {shot['shot']}\n"
+            f"Ekranda: {shot['onscreen']}\n"
+            f"Ovoz: \"{shot['voiceover']}\""
+        )
+    lines.append(f"\n<b>✍️ Caption:</b>\n{trial['caption']}")
+    lines.append("\n<b>✅ Sinov checklisti:</b>")
+    for i, item in enumerate(trial["checklist"], 1):
+        lines.append(f"{i}. {item}")
+    lines.append(
+        "\nReelsni joylagach, 24 soatdan keyin statistika (ko'rishlar, like'lar) "
+        "ni kiriting — men xulosa beraman."
+    )
+    buttons = [
+        [("📊 Statistika kiritish", "trial_stats")],
+        [("⬅️ Asosiy menyu", "menu")],
+    ]
+    send_message(chat_id, "\n".join(lines), _keyboard(buttons))
+
+
+def _ask_trial_stats(chat_id: int, user_id: int) -> None:
+    profile = get_profile(user_id)
+    profile["_state"] = "trial_stats"
+    save_profile(user_id, profile)
+    send_message(
+        chat_id,
+        "📊 <b>Sinov statistikasi</b>\n\n"
+        "Ko'rishlar va like'lar sonini yozing. Masalan:\n"
+        "<code>1200 45</code> — 1200 ta ko'rish, 45 ta like",
+        _back_keyboard(),
+    )
+
+
+def _deliver_trial_verdict(chat_id: int, user_id: int, text: str) -> None:
+    parts = text.replace(",", " ").split()
+    numbers = [int(p) for p in parts if p.isdigit()]
+    if len(numbers) < 2:
+        profile = get_profile(user_id)
+        profile["_state"] = "trial_stats"
+        save_profile(user_id, profile)
+        send_message(
+            chat_id,
+            "Iltimos, ikkita son yozing: ko'rishlar va like'lar. Masalan: <code>1200 45</code>",
+            _back_keyboard(),
+        )
+        return
+    verdict = trial_verdict(numbers[0], numbers[1])
+    send_message(
+        chat_id,
+        f"{verdict['title']}\n\n{verdict['text']}",
+        _webapp_keyboard(),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Haftalik tasdiqlash (approval batch) — /hafta
+# ---------------------------------------------------------------------------
+def _send_week_approval(chat_id: int, user_id: int) -> None:
+    profile = get_profile(user_id)
+    week = week_key()
+    plan = generate_plan(profile)
+    approved = get_approved(user_id, week)
+    lines = [f"🗓 <b>Hafta rejasi — tasdiqlash ({len(approved)}/5 tasdiqlangan)</b>\n"]
+    buttons = []
+    for i, day in enumerate(plan["days"]):
+        mark = "✅" if i in approved else "⏳"
+        override = get_plan_override(user_id, week, i)
+        topic = override[:60] + "…" if override else day["topic"]
+        lines.append(
+            f"{mark} <b>{day['day']}</b> — {day['format']}\n"
+            f"{topic}\n"
+            f"📊 Viral ball: {day['score']['score']}/100\n"
+        )
+        buttons.append(
+            [
+                (f"✅ {day['day']}", f"approve:{i}"),
+                (f"✏️ {day['day']}", f"editplan:{i}"),
+            ]
+        )
+    lines.append(
+        "✅ — postni tasdiqlash, ✏️ — matnini o'zgartirish. "
+        "Tasdiqlangan postlarni haftasiga chiqarasiz."
+    )
+    buttons.append([("⬅️ Asosiy menyu", "menu")])
+    send_message(chat_id, "\n".join(lines), _keyboard(buttons))
+
+
+def _ask_edit_plan(chat_id: int, user_id: int, idx: int) -> None:
+    profile = get_profile(user_id)
+    profile["_state"] = f"edit_plan:{idx}"
+    save_profile(user_id, profile)
+    plan = generate_plan(profile)
+    day = plan["days"][idx] if 0 <= idx < len(plan["days"]) else None
+    title = day["topic"] if day else f"{idx + 1}-kun"
+    send_message(
+        chat_id,
+        f"✏️ <b>{title}</b> — yangi matnni yozing.\n\n"
+        "Yozgan matningiz shu kunning posti sifatida saqlanadi.",
+        _back_keyboard(),
+    )
 
 
 def _ask_mosi(chat_id: int, user_id: int) -> None:
@@ -260,8 +412,37 @@ def handle_update(update: dict) -> None:
         _send_menu(chat_id)
         return
 
+    if text == "/hafta":
+        _send_week_approval(chat_id, user_id)
+        return
+
     profile = get_profile(user_id)
     state = profile.get("_state")
+
+    if state == "trial_topic":
+        profile.pop("_state", None)
+        save_profile(user_id, profile)
+        _deliver_trial(chat_id, user_id, text)
+        return
+
+    if state == "trial_stats":
+        profile.pop("_state", None)
+        save_profile(user_id, profile)
+        _deliver_trial_verdict(chat_id, user_id, text)
+        return
+
+    if state and state.startswith("edit_plan:"):
+        idx = int(state.split(":", 1)[1])
+        profile.pop("_state", None)
+        save_profile(user_id, profile)
+        set_plan_override(user_id, week_key(), idx, text)
+        send_message(
+            chat_id,
+            f"✏️ {idx + 1}-kun matni yangilandi va saqlandi.",
+            _webapp_keyboard(),
+        )
+        _send_week_approval(chat_id, user_id)
+        return
 
     if state == "mosi":
         profile.pop("_state", None)
@@ -320,6 +501,19 @@ def _handle_callback(chat_id: int, user_id: int, data: str) -> None:
         _deliver_post(chat_id, user_id)
     elif data == "plan":
         _send_plan(chat_id, user_id)
+    elif data == "trial":
+        _ask_trial(chat_id, user_id)
+    elif data == "trial_stats":
+        _ask_trial_stats(chat_id, user_id)
+    elif data == "week":
+        _send_week_approval(chat_id, user_id)
+    elif data.startswith("approve:"):
+        idx = int(data.split(":", 1)[1])
+        approve_day(user_id, week_key(), idx)
+        _send_week_approval(chat_id, user_id)
+    elif data.startswith("editplan:"):
+        idx = int(data.split(":", 1)[1])
+        _ask_edit_plan(chat_id, user_id, idx)
     elif data == "hooks":
         _send_hooks(chat_id, user_id)
     elif data == "tips":

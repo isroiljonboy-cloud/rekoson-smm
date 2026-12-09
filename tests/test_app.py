@@ -88,6 +88,124 @@ class TestApp(unittest.TestCase):
         )
         self.assertIn("Narx", r.get_json()["answer"])
 
+    def test_api_trial_and_verdict_and_score(self):
+        r = self.client.post(
+            "/api/trial",
+            json={"profile": PROFILE, "topic": "Shanba aksiyasi"},
+        )
+        self.assertEqual(r.status_code, 200)
+        trial = r.get_json()["trial"]
+        self.assertEqual(len(trial["hooks"]), 3)
+        self.assertEqual(len(trial["scenario"]), 5)
+        self.assertTrue(trial["checklist"])
+
+        r = self.client.post("/api/trial", json={"profile": PROFILE, "topic": "  "})
+        self.assertEqual(r.status_code, 400)
+
+        r = self.client.post("/api/trial-verdict", json={"views": 1200, "likes": 45})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.get_json()["verdict"]["verdict"], "publish")
+
+        r = self.client.post("/api/trial-verdict", json={"views": "ko'p", "likes": 5})
+        self.assertEqual(r.status_code, 400)
+
+        r = self.client.post(
+            "/api/score", json={"text": "Bugun nima yangi? 15 ta mahsulot — 15000 so'm!"}
+        )
+        self.assertEqual(r.status_code, 200)
+        score = r.get_json()["score"]
+        self.assertGreaterEqual(score["score"], 0)
+        self.assertLessEqual(score["score"], 100)
+
+        r = self.client.post("/api/score", json={"text": "   "})
+        self.assertEqual(r.status_code, 400)
+
+    def test_api_post_scenario_format(self):
+        r = self.client.post(
+            "/api/post",
+            json={"profile": PROFILE, "topic": "new", "format": "scenario"},
+        )
+        self.assertEqual(r.status_code, 200)
+        data = r.get_json()
+        self.assertIn("Ovozli matn", data["post"]["text"])
+        self.assertIn("score", data["post"])
+
+    def test_mini_app_has_new_tabs(self):
+        page = self.client.get("/").get_data(as_text=True)
+        self.assertIn("Sinov Reels", page)
+        self.assertIn("Hafta", page)
+        self.assertIn("scenario", page)
+        self.assertIn("trial-topic", page)
+        self.assertIn("week-result", page)
+
+    def test_webhook_trial_flow(self):
+        user = {"id": 333, "first_name": "Test"}
+        chat = {"id": 333, "type": "private"}
+
+        def send(text=None, data=None, uid=1):
+            update = {"update_id": uid, "message": {"message_id": uid, "chat": chat, "from": user}}
+            if data:
+                update = {
+                    "update_id": uid,
+                    "callback_query": {
+                        "id": str(uid),
+                        "from": user,
+                        "message": {"chat": chat},
+                        "data": data,
+                    },
+                }
+            else:
+                update["message"]["text"] = text
+            return self.client.post("/webhook", json=update)
+
+        send(data="trial", uid=1)
+        self.assertIn("Sinov Reels", SENT_MESSAGES[-1]["payload"]["text"])
+        send(text="Shanba aksiyasi", uid=2)
+        last = SENT_MESSAGES[-1]["payload"]["text"]
+        self.assertIn("hook", last.lower())
+        self.assertIn("Ssenariy", last)
+        self.assertIn("checklist", last.lower())
+        send(data="trial_stats", uid=3)
+        self.assertIn("statistikasi", SENT_MESSAGES[-1]["payload"]["text"])
+        send(text="1200 45", uid=4)
+        last = SENT_MESSAGES[-1]["payload"]["text"]
+        self.assertIn("Obunachilarga chiqaring", last)
+
+    def test_webhook_week_approval(self):
+        user = {"id": 444, "first_name": "Test"}
+        chat = {"id": 444, "type": "private"}
+
+        def send(text=None, data=None, uid=1):
+            update = {"update_id": uid, "message": {"message_id": uid, "chat": chat, "from": user}}
+            if data:
+                update = {
+                    "update_id": uid,
+                    "callback_query": {
+                        "id": str(uid),
+                        "from": user,
+                        "message": {"chat": chat},
+                        "data": data,
+                    },
+                }
+            else:
+                update["message"]["text"] = text
+            return self.client.post("/webhook", json=update)
+
+        send(text="/hafta", uid=1)
+        last = SENT_MESSAGES[-1]["payload"]["text"]
+        self.assertIn("Hafta rejasi", last)
+        self.assertIn("Dushanba", last)
+        # Bir kunni tasdiqlash
+        send(data="approve:0", uid=2)
+        last = SENT_MESSAGES[-1]["payload"]["text"]
+        self.assertIn("1/5 tasdiqlangan", last)
+        # Ikkinchi kun matnini tahrirlash
+        send(data="editplan:1", uid=3)
+        self.assertIn("yangi matnni", SENT_MESSAGES[-1]["payload"]["text"])
+        send(text="Seshanba narxlar — yangi matn", uid=4)
+        self.assertIn("yangilandi", SENT_MESSAGES[-2]["payload"]["text"])
+        self.assertIn("Seshanba narxlar — yangi matn", SENT_MESSAGES[-1]["payload"]["text"])
+
     def test_webhook_start_sends_menu(self):
         update = {
             "update_id": 1,

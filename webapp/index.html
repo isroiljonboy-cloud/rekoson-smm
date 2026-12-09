@@ -18,6 +18,8 @@
     <button data-tab="profile" class="active">🏠 Profil</button>
     <button data-tab="post">✍️ Post</button>
     <button data-tab="plan">🗓 Reja</button>
+    <button data-tab="trial">🎬 Sinov Reels</button>
+    <button data-tab="week">✅ Hafta</button>
     <button data-tab="hooks">🎬 Hooklar</button>
     <button data-tab="mosi">🤖 Mosi</button>
   </nav>
@@ -67,6 +69,7 @@
       <select id="post-format">
         <option value="post">Instagram post (rasm + caption)</option>
         <option value="reels">Reels (video ssenariy)</option>
+        <option value="scenario">Reels ssenariy (15–30 s, kadrma-kadr)</option>
         <option value="carousel">Karusel (bir necha slayd)</option>
         <option value="tg_channel">Telegram kanal posti (e'lon)</option>
         <option value="tg_group">Telegram guruh posti (muhokama)</option>
@@ -83,6 +86,35 @@
     <p class="hint">5 ta post: har birining mavzusi va nimani sotishi yozilgan.</p>
     <button class="primary" id="gen-plan">Rejani ko'rish</button>
     <div class="result" id="plan-result" hidden></div>
+  </section>
+
+  <!-- Sinov Reels -->
+  <section id="tab-trial" class="tab">
+    <h2>Sinov Reels</h2>
+    <p class="hint">Reels avval obunachi bo'lmaganlarga ko'rsatiladi. 3 ta hook, ssenariy va checklist olasiz.</p>
+    <label>Reels mavzusi / kadr tavsifi
+      <input id="trial-topic" type="text" placeholder="Masalan: Shanba aksiyasi — 2 tasini ol, 3-si bepul">
+    </label>
+    <button class="primary" id="gen-trial">Sinov Reels yaratish</button>
+    <div class="result" id="trial-result" hidden></div>
+    <h3 class="sub">📊 Sinov statistikasi</h3>
+    <p class="hint">24 soatdan keyin ko'rishlar va like'lar sonini kiriting — xulosa beramiz.</p>
+    <label>Ko'rishlar
+      <input id="trial-views" type="number" min="0" placeholder="1200">
+    </label>
+    <label>Like'lar
+      <input id="trial-likes" type="number" min="0" placeholder="45">
+    </label>
+    <button class="secondary" id="gen-verdict">Xulosa olish</button>
+    <div class="result" id="verdict-result" hidden></div>
+  </section>
+
+  <!-- Hafta rejasi — tasdiqlash -->
+  <section id="tab-week" class="tab">
+    <h2>Hafta rejasi — tasdiqlash</h2>
+    <p class="hint">Har bir postni tasdiqlang yoki matnini o'zgartiring. Tasdiqlanganlar shu qurilmada saqlanadi.</p>
+    <button class="primary" id="gen-week">Hafta rejasini ko'rish</button>
+    <div class="result" id="week-result" hidden></div>
   </section>
 
   <!-- Hooklar -->
