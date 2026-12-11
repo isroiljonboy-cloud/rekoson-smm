@@ -10,24 +10,34 @@ from generator import (  # noqa: E402
     generate_plan,
     generate_post,
     get_hooks,
-    mosi_answer,
+    get_tips,
+    muso_answer,
     week_key,
 )
 
 PROFILE = {
-    "name": "Nodir Market",
+    "name": "Jasur — savdo agenti",
+    "role": "agent",
+    "region": "Andijon viloyati, Shahrixon tumani",
+    "phone": "+99890 123 45 67",
+    "product": "oziq-ovqat mahsulotlari",
+}
+
+# Eski tuzilma profili ham ishlashi kerak (storage buzilmasligi)
+LEGACY_PROFILE = {
+    "name": "Eski Biznes",
     "niche": "grocery",
-    "address": "Shahrixon, maktab ro'parasida",
-    "phone": "+99893 577 32 72",
-    "product": "yangi sabzavotlar",
+    "address": "Shahrixon",
+    "phone": "+99890 000 00 00",
+    "product": "mahsulotlar",
 }
 
 
 class TestGenerator(unittest.TestCase):
     def test_post_contains_profile(self):
         post = generate_post(PROFILE, "delivery", "post")
-        self.assertIn("Nodir Market", post["text"])
-        self.assertIn("+99893 577 32 72", post["text"])
+        self.assertIn("Jasur", post["text"])
+        self.assertIn("+99890 123 45 67", post["text"])
         self.assertTrue(post["sells"])
 
     def test_all_topic_format_combinations(self):
@@ -42,8 +52,8 @@ class TestGenerator(unittest.TestCase):
                 post = generate_post(PROFILE, topic, fmt)
                 self.assertTrue(post["text"].strip(), f"{topic}/{fmt} bo'sh")
                 # Placeholderlar to'ldirilgan bo'lishi kerak
-                self.assertIn("Nodir Market", post["text"], f"{topic}/{fmt} nom")
-                self.assertIn("+99893 577 32 72", post["text"], f"{topic}/{fmt} telefon")
+                self.assertIn("Jasur", post["text"], f"{topic}/{fmt} nom")
+                self.assertIn("+99890 123 45 67", post["text"], f"{topic}/{fmt} telefon")
                 self.assertNotIn("{name}", post["text"])
                 self.assertNotIn("{phone}", post["text"])
                 self.assertNotIn("{product}", post["text"])
@@ -51,7 +61,7 @@ class TestGenerator(unittest.TestCase):
 
     def test_telegram_channel_is_announcement_style(self):
         post = generate_post(PROFILE, "new", "tg_channel")
-        self.assertIn("Buyurtma", post["text"])
+        self.assertIn("Aloqa", post["text"])
         self.assertEqual(post["format"], "Telegram kanal posti (e'lon)")
 
     def test_telegram_group_ends_with_question(self):
@@ -69,22 +79,37 @@ class TestGenerator(unittest.TestCase):
 
     def test_plan_has_five_days(self):
         plan = generate_plan(PROFILE)
-        self.assertEqual(plan["business"], "Nodir Market")
+        self.assertEqual(plan["business"], "Jasur — savdo agenti")
         self.assertEqual(len(plan["days"]), 5)
         for day in plan["days"]:
             self.assertTrue(day["text"].strip())
 
-    def test_hooks_by_niche(self):
+    def test_hooks_by_role(self):
+        for role in ("manufacturer", "dealer", "agent", "warehouse"):
+            self.assertGreaterEqual(len(get_hooks(role)), 5, role)
+        # Eski nisha qiymatlari ham hook qaytaradi
         self.assertGreaterEqual(len(get_hooks("grocery")), 5)
-        self.assertGreaterEqual(len(get_hooks("food")), 5)
-        self.assertGreaterEqual(len(get_hooks("other")), 3)
 
-    def test_mosi_answers_keywords(self):
-        self.assertIn("Narx", mosi_answer("Narxni qanday e'lon qilaman?", PROFILE))
-        self.assertIn("Reels", mosi_answer("Reels uchun g'oya bering", PROFILE))
-        self.assertIn("Aksiya", mosi_answer("Aksiyani qanday o'tkazaman?", PROFILE))
-        fallback = mosi_answer("salom", PROFILE)
-        self.assertIn("Nodir Market", fallback)
+    def test_tips_sections(self):
+        for section in ("dealer", "manufacturer", "ai"):
+            tips = get_tips(section)
+            self.assertGreaterEqual(len(tips), 3, section)
+            for tip in tips:
+                self.assertTrue(tip["title"] and tip["text"])
+        self.assertEqual(get_tips("yoq"), get_tips("dealer"))
+
+    def test_legacy_profile_still_works(self):
+        post = generate_post(LEGACY_PROFILE, "new", "post")
+        self.assertIn("Eski Biznes", post["text"])
+        self.assertIn("Shahrixon", post["text"])
+
+    def test_muso_answers_keywords(self):
+        self.assertIn("Hudud", muso_answer("Hududni qanday tanlayman?", PROFILE))
+        self.assertIn("Diler", muso_answer("Dilerni qanday tanlayman?", PROFILE))
+        self.assertIn("brend", muso_answer("Shaxsiy brendni qanday quraman?", PROFILE))
+        self.assertIn("Ombor", muso_answer("Ombor hisobini qaysi dasturda yuritaman?", PROFILE))
+        fallback = muso_answer("salom", PROFILE)
+        self.assertIn("Jasur", fallback)
 
     def test_viral_score_range_and_tips(self):
         from generator import score_virality
@@ -98,9 +123,9 @@ class TestGenerator(unittest.TestCase):
     def test_viral_score_rewards_question_and_numbers(self):
         from generator import score_virality
 
-        weak = score_virality("Bugun do'konda yangiliklar bor.")
+        weak = score_virality("Bugun omborda yangiliklar bor.")
         strong = score_virality(
-            "Bugun do'konda nima yangi? 15 ta mahsulot — atigi 15000 so'm! Bugun buyurtma bering!"
+            "Hududingizda qaysi mahsulot tez ketadi? 15 ta do'konga 2 kunda yetkazamiz! Bugun yozing!"
         )
         self.assertGreater(strong["score"], weak["score"])
 
@@ -123,7 +148,7 @@ class TestGenerator(unittest.TestCase):
     def test_trial_reel_structure(self):
         from generator import generate_trial_reel
 
-        trial = generate_trial_reel(PROFILE, "Shanba aksiyasi")
+        trial = generate_trial_reel(PROFILE, "Yangi mahsulot omborga keldi")
         self.assertEqual(len(trial["hooks"]), 3)
         for hook in trial["hooks"]:
             self.assertGreaterEqual(hook["score"], 0)
@@ -134,7 +159,7 @@ class TestGenerator(unittest.TestCase):
             self.assertIn("time", shot)
             self.assertIn("voiceover", shot)
             self.assertIn("onscreen", shot)
-        self.assertIn("Nodir Market", trial["caption"])
+        self.assertIn("Jasur", trial["caption"])
         self.assertGreaterEqual(len(trial["checklist"]), 3)
 
     def test_trial_verdict_branches(self):

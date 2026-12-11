@@ -1,8 +1,11 @@
-"""Rekoson SMM — kontent generatori (shablon + qoida asosida).
+"""Rekoson — DistroHub yordamchisi: kontent generatori (shablon + qoida asosida).
 
-MVP da tashqi LLM kaliti yo'q: barcha matnlar shu fayldagi shablonlar va
-qoidalar asosida yasaladi. Keyin LLM ulanadigan bo'lsa, faqat shu fayldagi
-`generate_post`, `generate_plan` va `mosi_answer` funksiyalari ichi
+Auditoriya: distributsiya, dilerlik, ombor va savdo agentligi sohasidagi
+odamlar, shuningdek ishlab chiqaruvchilar va katta omborlar.
+
+Tashqi LLM kaliti yo'q: barcha matnlar shu fayldagi shablonlar va qoidalar
+asosida yasaladi. Keyin LLM ulanadigan bo'lsa, faqat shu fayldagi
+`generate_post`, `generate_plan` va `muso_answer` funksiyalari ichi
 almashtiriladi — bot ham, Mini App ham shu funksiyalarni chaqiradi.
 
 Har bir kontent bitta savolga javob berishi kerak: "Bu post nimani sotadi?"
@@ -10,274 +13,325 @@ Har bir kontent bitta savolga javob berishi kerak: "Bu post nimani sotadi?"
 
 from __future__ import annotations
 
-import random
 from datetime import date
 
 FREE_POSTS_PER_WEEK = 3
 
-NICHES = {
-    "grocery": "Oziq-ovqat savdo do'koni",
-    "food": "Umumiy ovqatlanish maskani (kafe, oshxona, fast-fud)",
-    "other": "Boshqa biznes",
+# Profil rollari (eski "nisha" maydoni o'rniga; eski profillar ham o'qiladi)
+ROLES = {
+    "manufacturer": "Ishlab chiqaruvchi",
+    "dealer": "Diler / distributsiya",
+    "agent": "Savdo agenti",
+    "warehouse": "Omborchi / katta ombor",
 }
 
+# Eski profil qiymatlari yangi rollarga moslanadi (storage buzilmasligi uchun)
+_LEGACY_ROLE_MAP = {
+    "grocery": "dealer",
+    "food": "agent",
+    "other": "dealer",
+}
+
+# Orqaga moslik: eski importlar buzilmasin
+NICHES = ROLES
+
+
+def profile_role(profile: dict) -> str:
+    """Profil rolini qaytaradi; eski 'niche' maydoni ham qabul qilinadi."""
+    role = profile.get("role") or profile.get("niche") or "dealer"
+    role = _LEGACY_ROLE_MAP.get(role, role)
+    return role if role in ROLES else "dealer"
+
+
+def profile_region(profile: dict) -> str:
+    """Hudud; eski 'address' maydoni ham qabul qilinadi."""
+    return profile.get("region") or profile.get("address") or ""
+
+
 # ---------------------------------------------------------------------------
-# Hooklar kutubxonasi — Reelsning birinchi 3 soniyasi uchun
+# Hooklar kutubxonasi — Reelsning birinchi 3 soniyasi (rol bo'yicha)
 # ---------------------------------------------------------------------------
 HOOKS = {
-    "grocery": [
-        "Bozorga borishga vaqt yo'qmi? Biz o'zimiz olib kelamiz!",
-        "Bu narxni ko'rib, ishonmaysiz!",
-        "Bugun do'konda nima yangi — 30 soniyada ko'rsataman",
-        "Mahallamizning eng arzon do'koni qaysi? Javob — shu yerda",
-        "Har kuni yangi mahsulot — bugun nimalar keldi?",
-        "Bitta xaridda hammasini topadigan do'kon bormi?",
-        "Ona, bolangizga nima kerak bo'lsa — hammasi shu yerda",
-        "Narxlar oshgan paytda hamyonbop qolgan do'kon",
+    "manufacturer": [
+        "Mahsulotingiz do'konlarga yetmayaptimi? Sabab shu yerda",
+        "Diler tanlashda 3 ta xato — uchinchisini ko'pchilik qiladi",
+        "Hududingizda sotuv yo'qmi? Avval shu savolga javob bering",
+        "Agentingiz ishlayaptimi yoki faqat hisobot yozadimi?",
+        "Narxni tushirishdan oldin shu narsani tekshiring",
+        "Bir hudud — nechta diler bo'lishi kerak?",
+        "Omborda mahsulot turibdi, sotuv yo'q. Nima qilish kerak?",
+        "Yangi mahsulotni bozorga chiqarishning birinchi qadami",
     ],
-    "food": [
-        "Och qoldingizmi? 15 daqiqada tayyor bo'ladi!",
-        "Bu taomni bir marta yesangiz, qayta kelasiz",
-        "Bugungi menyuda nima bor — oshpazning o'zi aytadi",
-        "Tushlikka nima yeyishni bilmayapsizmi? Mana javob",
-        "Oilaviy kechki ovqat uchun eng yaxshi joy",
-        "Narxi hamyonbop, ta'mi — restoran darajasida",
-        "Bu sousning sirini hech kim bilmaydi... hozircha",
-        "Tez, mazali va issiq — buyurtma bering!",
+    "dealer": [
+        "Do'kon egasi sizni eshitmayaptimi? Birinchi jumlangiz xato",
+        "Hududingizda qaysi mahsulot tez ketadi — 30 soniyada aytaman",
+        "Narx emas, ishonch sotadi. Mana isboti",
+        "Bu hafta omborimizga nima keldi — ko'rsataman",
+        "Do'koningizga yetkazib berish necha kunda? Bizda — ertaga",
+        "Agent bilan dilerning farqi nimada? Ko'pchilik adashadi",
+        "Qarzga berishdan oldin shu 3 narsani tekshiring",
+        "Bir do'kondan ikkinchi buyurtmani qanday olish mumkin?",
     ],
-    "other": [
-        "Bu xizmat haqida bilmaganlar ko'p — siz bilib oling",
-        "3 daqiqada tushuntirib beraman — nima uchun biz?",
-        "Mijozlarimiz nima uchun qayta keladi? Javob oddiy",
-        "Narxni eshitib, hayron qolasiz",
+    "agent": [
+        "Bir kunda nechta do'konga kirish kerak? Hisoblab beraman",
+        "Do'kon egasi «kerak emas» desa, nima deysiz?",
+        "Marshrutni to'g'ri tuzsangiz, sotuv o'zi o'sadi",
+        "Yangi mahsulotni birinchi marta qanday tanishtirish kerak?",
+        "Hisobot yozishdan charchadingizmi? Oddiy usul bor",
+        "Narx e'tiroziga javob — bitta jumla bilan",
+        "Shaxsiy sahifangiz sotuvga yordam beradimi? Tekshirib ko'ring",
+        "Hududingizdagi do'konlarni bilasizmi? Mana xarita usuli",
+    ],
+    "warehouse": [
+        "Omborda tartib bo'lmasa, sotuv ham bo'lmaydi",
+        "Mahsulot qayerda turganini 1 daqiqada topa olasizmi?",
+        "Qoldiq hisobida eng ko'p uchraydigan xato",
+        "Yuklashda vaqt yo'qotmaslikning oddiy tartibi",
+        "Muddati o'tayotgan mahsulotni qanday nazorat qilish kerak?",
+        "Omborchi ishi — faqat yuk tashish emas",
+        "Inventarizatsiyani og'riqsiz o'tkazish mumkinmi?",
+        "Dilerlar sizdan nima kutadi? 3 ta asosiy talab",
     ],
 }
+
+
+def get_hooks(role: str) -> list:
+    role = _LEGACY_ROLE_MAP.get(role, role)
+    return HOOKS.get(role) or HOOKS["dealer"]
+
 
 # ---------------------------------------------------------------------------
 # Post shablonlari: (mavzu, format) -> shablon
+# Mavzular shaxsiy brend uchun: ishonch + savdo.
 # ---------------------------------------------------------------------------
 POST_TEMPLATES = {
     ("new", "post"): (
-        "🛒 Bugun {name}da yangiliklar bor!\n\n"
-        "{product} endi javonda — sifatli, arzon va hamyonbob. "
+        "📦 Yangi mahsulot — {name}\n\n"
+        "{product} endi bizda mavjud. Hududimizdagi do'konlar uchun "
+        "barqaror yetkazib berish va aniq shartlar bilan ishlaymiz.\n"
         "{address_line}"
-        "Kelishdan oldin telefon qiling yoki Telegram orqali buyurtma bering — {delivery_line}\n\n"
+        "Narx va shartlarni bilish uchun yozing yoki qo'ng'iroq qiling.\n\n"
         "📲 {phone}\n\n{hashtags}"
     ),
     ("price", "post"): (
-        "💲 Hafta narxlari — {name}\n\n"
-        "Narxlar ochiq, sifat kafolatlangan. Bugungi narxlarimiz:\n"
-        "• {product} — so'rang, aytamiz\n"
-        "• Kundalik zarur mahsulotlar — hamyonbop narxda\n\n"
-        "Narxlar har hafta yangilanadi. Savolingiz bo'lsa — yozing, javob beramiz!\n\n"
+        "💲 Narx va shartlar — {name}\n\n"
+        "Hamkorlikda eng muhimi — aniqlik. {product} bo'yicha "
+        "ulgurji narx, minimal buyurtma va to'lov shartlarini ochiq aytamiz.\n\n"
+        "Narxlar ro'yxatini olish uchun yozing — yuboramiz.\n\n"
         "📲 {phone}\n\n{hashtags}"
     ),
     ("promo", "post"): (
-        "🎉 AKSIYA — {name}!\n\n"
-        "{product} xarid qilsangiz, keyingi xaridingizga chegirma!\n"
-        "Aksiya faqat shu hafta amal qiladi — ulgurib qoling.\n\n"
+        "🤝 Hamkorlik taklifi — {name}\n\n"
+        "{product} bo'yicha yangi hamkorlar qidiryapmiz. "
+        "Do'koningizga barqaror yetkazib berish, aniq narx va "
+        "o'z vaqtida hisob-kitob — shartlarimiz shu.\n\n"
         "{address_line}"
-        "📲 Buyurtma: {phone}\n\n{hashtags}"
+        "Qiziqsangiz, yozing — batafsil gaplashamiz.\n\n"
+        "📲 {phone}\n\n{hashtags}"
     ),
     ("delivery", "post"): (
-        "🛵 {name} — endi uyga eltib beramiz!\n\n"
-        "Buyurtmangizni Telegram orqali qoldiring, biz tezda yetkazib beramiz. "
-        "Yangi mahsulotlar, arzon narxlar, sifat kafolati.\n\n"
+        "🚚 Yetkazib berish — {name}\n\n"
+        "Buyurtmangizni kelishilgan kunda yetkazamiz. "
+        "{product} omborda mavjud, marshrut bo'yicha ishlaymiz.\n"
+        "{address_line}"
+        "Buyurtma uchun yozing yoki qo'ng'iroq qiling.\n\n"
         "📲 {phone}\n\n{hashtags}"
     ),
     ("story", "post"): (
-        "❤️ Mijozlarimiz nima deydi?\n\n"
-        "\"{name} — mahallamizning sevimli do'koni. Har doim yangi mahsulot, "
-        "arzon narx va samimiy xizmat.\"\n\n"
-        "Siz ham keling — o'zingiz baho bering! 🛒\n\n"
+        "📌 Ish tajribamdan\n\n"
+        "Men {name}da ishlayman — {product} yo'nalishida. "
+        "Bu ishda eng muhimi: va'da bergan kunda yetkazish va "
+        "narxni yashirmaslik. Hamkorlar aynan shunga qarab tanlaydi.\n\n"
+        "Savolingiz bo'lsa, yozing — javob beraman.\n\n"
         "📲 {phone}\n\n{hashtags}"
     ),
     ("new", "reels"): (
-        "🎬 Reels ssenariysi — \"Bugun do'konda nima yangi?\" (30–40 s)\n\n"
-        "0–3 s (HOOK): \"Bugun do'konda nima yangi — 30 soniyada ko'rsataman!\"\n"
-        "3–15 s: {product} va yangi kelgan mahsulotlarni javonda ko'rsatish\n"
-        "15–30 s: Narx va sifatni yaqindan ko'rsatish, sotuvchi tabassumi\n"
-        "30–40 s (CTA): \"Keling yoki Telegram'da buyurtma bering! 📲 {phone}\"\n\n"
-        "Ekrandagi yozuv: \"YANGI MAHSULOTLAR ✨\"\n"
-        "Tavsif: Bugun {name}da yangiliklar! {hashtags}"
+        "🎬 Reels ssenariysi — \"Yangi mahsulot omborda\" (30–40 s)\n\n"
+        "0–3 s (HOOK): \"Bu mahsulot hududimizga endi keldi — ko'rsataman!\"\n"
+        "3–15 s: {product}ni omborda yaqindan ko'rsatish\n"
+        "15–30 s: Kimlar uchun mos, narx va shartlar haqida qisqa\n"
+        "30–40 s (CTA): \"Narxlar ro'yxati kerak bo'lsa, yozing! 📲 {phone}\"\n\n"
+        "Ekrandagi yozuv: \"YANGI MAHSULOT 📦\"\n"
+        "Tavsif: {name}da yangilik — {product}. {hashtags}"
     ),
     ("delivery", "reels"): (
-        "🎬 Reels ssenariysi — \"Eltib berish xizmati\" (30 s)\n\n"
-        "0–3 s (HOOK): \"Bozorga borishga vaqt yo'qmi? Biz o'zimiz olib kelamiz! 🛵\"\n"
-        "3–15 s: Buyurtma qanday beriladi — Telegram yoki telefon, {phone}\n"
-        "15–25 s: Mahsulotlar yig'iladi, sumkaga solinadi, kuryer yo'lga chiqadi\n"
-        "25–30 s (CTA): \"Bugun buyurtma bering — ertaga eshik oldida!\"\n\n"
-        "Ekrandagi yozuv: \"TEZKOR ELTIB BERISH 🛵\"\n"
-        "Tavsif: {name} — uyga eltib berish xizmati. {hashtags}"
+        "🎬 Reels ssenariysi — \"Marshrut kuni\" (30 s)\n\n"
+        "0–3 s (HOOK): \"Bugun nechta do'konga yetkazamiz? Birga ko'ramiz!\"\n"
+        "3–15 s: Ombor, yuklash va marshrut boshlanishi\n"
+        "15–25 s: Do'konga yetkazish, mahsulot javonda\n"
+        "25–30 s (CTA): \"Sizning do'koningiz ham marshrutda bo'lsinmi? Yozing! 📲 {phone}\"\n\n"
+        "Ekrandagi yozuv: \"YETKAZIB BERISH 🚚\"\n"
+        "Tavsif: {name} — barqaror yetkazib berish. {hashtags}"
     ),
     ("promo", "reels"): (
-        "🎬 Reels ssenariysi — \"Dam olish kuni aksiyasi\" (30 s)\n\n"
-        "0–3 s (HOOK): \"Shanba kuni {name}ga kelganlar yutadi!\"\n"
-        "3–15 s: Aksiyadagi mahsulotlarni ko'rsatish — {product}\n"
-        "15–25 s: Narxlarni solishtirish — avval/keyin\n"
-        "25–30 s (CTA): \"Aksiya faqat shu shanba! 📲 {phone}\"\n\n"
-        "Ekrandagi yozuv: \"AKSIYA — FAQAT SHANBA 🎉\"\n"
-        "Tavsif: {name}da dam olish kuni aksiyasi! {hashtags}"
+        "🎬 Reels ssenariysi — \"Hamkor qidiryapmiz\" (30 s)\n\n"
+        "0–3 s (HOOK): \"Hududingizda diler qidiryapsizmi? To'xtang!\"\n"
+        "3–15 s: {product} va ish shartlari haqida\n"
+        "15–25 s: Nima beramiz — yetkazib berish, aniq narx, hisob-kitob\n"
+        "25–30 s (CTA): \"Batafsil ma'lumot uchun yozing! 📲 {phone}\"\n\n"
+        "Ekrandagi yozuv: \"HAMKORLIK 🤝\"\n"
+        "Tavsif: {name} hamkorlar qidiryapti. {hashtags}"
     ),
     ("price", "carousel"): (
-        "🖼 Karusel — \"Hafta narxlari\" (5 slayd)\n\n"
-        "1-slayd (muqova): \"Hafta narxlari 💲 — {name}\"\n"
-        "2-slayd: {product} — narx va sifat haqida\n"
-        "3-slayd: Kundalik zarur mahsulotlar — 3 ta eng arzon taklif\n"
-        "4-slayd: Nima uchun bizda arzon? — to'g'ridan-to'g'ri yetkazib berish\n"
-        "5-slayd (CTA): \"Narxlar ro'yxatini Telegram'da oling 📲 {phone}\"\n\n"
+        "🖼 Karusel — \"Narx va shartlar\" (5 slayd)\n\n"
+        "1-slayd (muqova): \"Narx va shartlar 💲 — {name}\"\n"
+        "2-slayd: {product} — ulgurji narx qanday shakllanadi\n"
+        "3-slayd: Minimal buyurtma va yetkazib berish kunlari\n"
+        "4-slayd: To'lov shartlari — aniq va ochiq\n"
+        "5-slayd (CTA): \"Narxlar ro'yxatini olish uchun yozing 📲 {phone}\"\n\n"
         "{hashtags}"
     ),
     # --- Reels ssenariy (15–30 s, kadrma-kadr): ekrandagi + ovozli matn ---
     ("new", "scenario"): (
         "🎬 Reels ssenariy — \"Yangi mahsulot\" (25 s)\n\n"
-        "0–3 s (HOOK): \"{name}da bugun yangi mahsulot keldi — ko'rib chiqing!\"\n"
-        "3–8 s: {product}ni javonda yaqindan ko'rsatish\n"
-        "8–15 s: Mahsulotning foydasi — nima uchun aynan shu?\n"
-        "15–20 s: Narx va sifatni taqqoslash, sotuvchi tabassumi\n"
-        "20–25 s (CTA): \"Bugun keling yoki Telegram'da buyurtma bering! 📲 {phone}\"\n\n"
-        "Ekrandagi matn: \"YANGI ✨ {product}\"\n"
-        "Ovozli matn: \"Bugun {name}da yangilik — {product} endi javonda. "
-        "Sifatli, arzon, hamyonbob. Keling, ko'ring!\"\n"
-        "Tavsif: {name}da yangiliklar! {hashtags}"
+        "0–3 s (HOOK): \"{name}ga yangi mahsulot keldi — ko'rib chiqing!\"\n"
+        "3–8 s: {product}ni omborda yaqindan ko'rsatish\n"
+        "8–15 s: Kimlar uchun mos — qaysi do'konlarga ketadi\n"
+        "15–20 s: Narx va shartlar haqida qisqa\n"
+        "20–25 s (CTA): \"Narxlar ro'yxati kerak bo'lsa, yozing! 📲 {phone}\"\n\n"
+        "Ekrandagi matn: \"YANGI 📦 {product}\"\n"
+        "Ovozli matn: \"Bugun {name}da yangilik — {product} omborda. "
+        "Hududdagi do'konlar uchun barqaror yetkazib beramiz.\"\n"
+        "Tavsif: {name}da yangilik! {hashtags}"
     ),
     ("price", "scenario"): (
-        "🎬 Reels ssenariy — \"Hafta narxlari\" (20 s)\n\n"
-        "0–3 s (HOOK): \"Bu narxlarni ko'rib, ishonmaysiz!\"\n"
-        "3–8 s: {product} va narx yorlig'ini yaqindan ko'rsatish\n"
-        "8–14 s: 3 ta eng arzon mahsulotni sanab o'tish\n"
-        "14–20 s (CTA): \"Narxlar ro'yxatini Telegram'da oling 📲 {phone}\"\n\n"
-        "Ekrandagi matn: \"HAFTA NARXLARI 💲\"\n"
-        "Ovozli matn: \"{name}da hafta narxlari: {product} — hamyonbop narxda. "
-        "Narxlar har hafta yangilanadi, kuzatib boring!\"\n"
-        "Tavsif: Hafta narxlari — {name}. {hashtags}"
+        "🎬 Reels ssenariy — \"Narx va shartlar\" (20 s)\n\n"
+        "0–3 s (HOOK): \"Narxni yashiradiganlar bilan ishlamang!\"\n"
+        "3–8 s: {product} va narxlar ro'yxatini ko'rsatish\n"
+        "8–14 s: Minimal buyurtma va to'lov shartlari\n"
+        "14–20 s (CTA): \"Narxlar ro'yxatini yozib oling 📲 {phone}\"\n\n"
+        "Ekrandagi matn: \"NARX VA SHARTLAR 💲\"\n"
+        "Ovozli matn: \"{name}da shartlar ochiq: {product} bo'yicha narx, "
+        "minimal buyurtma va to'lov — hammasi aniq yozilgan.\"\n"
+        "Tavsif: Narx va shartlar — {name}. {hashtags}"
     ),
     ("promo", "scenario"): (
-        "🎬 Reels ssenariy — \"Aksiya\" (20 s)\n\n"
-        "0–3 s (HOOK): \"Faqat shu hafta — {name}da aksiya!\"\n"
-        "3–8 s: {product}ni aksiya narxida ko'rsatish\n"
-        "8–14 s: Avval/keyin narxni solishtirish\n"
-        "14–20 s (CTA): \"Ulgurib qoling! 📲 {phone}\"\n\n"
-        "Ekrandagi matn: \"AKSIYA 🎉 FAQAT SHU HAFTA\"\n"
-        "Ovozli matn: \"{name}da aksiya: {product} xarid qilsangiz, keyingi "
-        "xaridingizga chegirma! Faqat shu hafta — ulgurib qoling!\"\n"
-        "Tavsif: {name}da aksiya! {hashtags}"
+        "🎬 Reels ssenariy — \"Hamkorlik taklifi\" (20 s)\n\n"
+        "0–3 s (HOOK): \"Yangi hamkorlar qidiryapmiz!\"\n"
+        "3–8 s: {product}ni ko'rsatish\n"
+        "8–14 s: Nima beramiz — yetkazib berish, aniq narx, hisob-kitob\n"
+        "14–20 s (CTA): \"Qiziqsangiz, yozing! 📲 {phone}\"\n\n"
+        "Ekrandagi matn: \"HAMKORLIK 🤝\"\n"
+        "Ovozli matn: \"{name} {product} bo'yicha yangi hamkorlar qidiryapti. "
+        "Shartlar aniq, yetkazib berish barqaror. Yozing, gaplashamiz.\"\n"
+        "Tavsif: Hamkorlik taklifi — {name}. {hashtags}"
     ),
     ("delivery", "scenario"): (
-        "🎬 Reels ssenariy — \"Eltib berish\" (25 s)\n\n"
-        "0–3 s (HOOK): \"Bozorga borishga vaqt yo'qmi? Biz o'zimiz olib kelamiz! 🛵\"\n"
-        "3–8 s: Telegram'da buyurtma qanday beriladi — telefon ekrani\n"
-        "8–15 s: Mahsulotlar yig'iladi, sumkaga solinadi\n"
-        "15–20 s: Kuryer yo'lga chiqadi, eshik oldida yetkazish\n"
-        "20–25 s (CTA): \"Bugun buyurtma bering — 1 soatda yetkazamiz! 📲 {phone}\"\n\n"
-        "Ekrandagi matn: \"TEZKOR ELTIB BERISH 🛵\"\n"
-        "Ovozli matn: \"{name} endi uyga eltib beradi! Telegram'da buyurtma "
-        "qoldiring — 1 soatda yetkazib beramiz.\"\n"
-        "Tavsif: {name} — uyga eltib berish xizmati. {hashtags}"
+        "🎬 Reels ssenariy — \"Yetkazib berish kuni\" (25 s)\n\n"
+        "0–3 s (HOOK): \"Buyurtma kelishilgan kunda yetadimi? Bizda — ha!\"\n"
+        "3–8 s: Omborda buyurtma yig'ilishi\n"
+        "8–15 s: Yuklash va marshrut\n"
+        "15–20 s: Do'konga yetkazish, qabul qilish\n"
+        "20–25 s (CTA): \"Buyurtma uchun yozing! 📲 {phone}\"\n\n"
+        "Ekrandagi matn: \"YETKAZIB BERISH 🚚\"\n"
+        "Ovozli matn: \"{name} buyurtmani kelishilgan kunda yetkazadi. "
+        "{product} omborda mavjud, marshrut aniq.\"\n"
+        "Tavsif: {name} — yetkazib berish. {hashtags}"
     ),
     ("story", "scenario"): (
-        "🎬 Reels ssenariy — \"Mijoz hikoyasi\" (20 s)\n\n"
-        "0–3 s (HOOK): \"Mijozlarimiz nima uchun qayta keladi?\"\n"
-        "3–10 s: Do'kon ichini ko'rsatish — yangi mahsulotlar, toza javonlar\n"
-        "10–16 s: Mijoz fikri: \"{name} — mahallamizning sevimli do'koni\"\n"
-        "16–20 s (CTA): \"Siz ham keling — o'zingiz baho bering! 📲 {phone}\"\n\n"
-        "Ekrandagi matn: \"MIJOZLARIMIZ NIMA DEYDI? ❤️\"\n"
-        "Ovozli matn: \"{name} — mahallamizning sevimli do'koni. Har doim yangi "
-        "mahsulot, arzon narx va samimiy xizmat. Siz ham keling!\"\n"
-        "Tavsif: Mijozlarimiz fikri — {name}. {hashtags}"
+        "🎬 Reels ssenariy — \"Tajriba va ishonch\" (20 s)\n\n"
+        "0–3 s (HOOK): \"Bu ishda ishonch qanday quriladi?\"\n"
+        "3–10 s: Ish jarayoni — ombor, marshrut, do'konlar\n"
+        "10–16 s: Asosiy qoida: va'da bergan kunda yetkazish\n"
+        "16–20 s (CTA): \"Savolingiz bo'lsa, yozing! 📲 {phone}\"\n\n"
+        "Ekrandagi matn: \"ISHONCH 📌\"\n"
+        "Ovozli matn: \"Men {name}da {product} yo'nalishida ishlayman. "
+        "Eng muhimi — aniq narx va o'z vaqtida yetkazish.\"\n"
+        "Tavsif: Ish tajribamdan — {name}. {hashtags}"
     ),
     ("new", "carousel"): (
-        "🖼 Karusel — \"Yangi kolleksiya\" (5 slayd)\n\n"
-        "1-slayd (muqova): \"Yangi kelgan mahsulotlar ✨ — {name}\"\n"
+        "🖼 Karusel — \"Yangi mahsulot\" (5 slayd)\n\n"
+        "1-slayd (muqova): \"Yangi mahsulot 📦 — {name}\"\n"
         "2-slayd: {product} — birinchi tanishuv\n"
-        "3-slayd: Sifat va narx — nima uchun aynan biz?\n"
-        "4-slayd: Mijozlarimiz nima deydi?\n"
-        "5-slayd (CTA): \"Do'konda ko'ring yoki Telegram'da buyurtma bering 📲 {phone}\"\n\n"
+        "3-slayd: Qaysi do'konlar uchun mos\n"
+        "4-slayd: Narx va yetkazib berish shartlari\n"
+        "5-slayd (CTA): \"Narxlar ro'yxati uchun yozing 📲 {phone}\"\n\n"
         "{hashtags}"
     ),
     # --- Telegram kanal posti: e'lon uslubida, qisqa, pin qilishga mos ---
     ("new", "tg_channel"): (
-        "📢 YANGILIK — {name}\n\n"
-        "{product} endi javonda! Sifatli, arzon va hamyonbob. {address_line}"
-        "Bugun kelib ko'ring — yangi mahsulotni birinchi bo'lib siz oling!\n\n"
-        "👉 Buyurtma berish: {phone}"
+        "📢 YANGI MAHSULOT — {name}\n\n"
+        "{product} omborda mavjud. Hududdagi do'konlar uchun "
+        "barqaror yetkazib berish bilan ishlaymiz.\n"
+        "{address_line}"
+        "Narx va shartlar uchun yozing.\n\n"
+        "👉 Aloqa: {phone}"
     ),
     ("price", "tg_channel"): (
-        "💲 Hafta narxlari — {name}\n\n"
-        "Bugungi narxlarimiz ochiq va hamyonbop:\n"
-        "• {product} — narxini so'rang, aytamiz\n"
-        "• Kundalik zarur mahsulotlar — arzon narxda\n\n"
-        "Narxlar har hafta yangilanadi. Savol bo'lsa — shu kanalga yozing!\n\n"
+        "💲 Narx va shartlar — {name}\n\n"
+        "{product} bo'yicha ulgurji narx, minimal buyurtma va "
+        "to'lov shartlari aniq yozilgan.\n\n"
+        "Narxlar ro'yxatini olish uchun yozing — yuboramiz.\n\n"
         "📲 {phone}"
     ),
     ("promo", "tg_channel"): (
-        "🎉 AKSIYA — {name}!\n\n"
-        "{product} xarid qilsangiz, keyingi xaridingizga chegirma!\n"
-        "Aksiya faqat shu hafta amal qiladi — ulgurib qoling.\n\n"
+        "🤝 HAMKORLIK TAKLIFI — {name}\n\n"
+        "{product} bo'yicha yangi hamkorlar qidiryapmiz.\n"
+        "Barqaror yetkazib berish, aniq narx, o'z vaqtida hisob-kitob.\n\n"
         "{address_line}"
-        "📲 Buyurtma: {phone}\n\n"
-        "📌 Aksiya xabarlari shu kanalda — obuna bo'lib qoling!"
+        "📲 Aloqa: {phone}\n\n"
+        "📌 Yangiliklar shu kanalda — obuna bo'lib qoling!"
     ),
     ("delivery", "tg_channel"): (
-        "🛵 {name} — uyga eltib berish!\n\n"
-        "Telegram orqali buyurtma bering — 1 soatda yetkazib beramiz.\n"
-        "Yangi mahsulotlar, arzon narxlar, sifat kafolati.\n\n"
+        "🚚 Yetkazib berish — {name}\n\n"
+        "Buyurtmangizni kelishilgan kunda yetkazamiz.\n"
+        "{product} omborda mavjud.\n\n"
         "👉 Buyurtma: {phone}"
     ),
     ("story", "tg_channel"): (
-        "❤️ Mijozlarimiz nima deydi?\n\n"
-        "\"{name} — mahallamizning sevimli do'koni. Har doim yangi mahsulot, "
-        "arzon narx va samimiy xizmat.\"\n\n"
-        "Siz ham keling — o'zingiz baho bering! 🛒\n\n"
+        "📌 Ish tajribamdan — {name}\n\n"
+        "{product} yo'nalishida ishlayman. Bu ishda eng muhimi: "
+        "va'da bergan kunda yetkazish va narxni yashirmaslik.\n\n"
+        "Savolingiz bo'lsa, yozing.\n\n"
         "📲 {phone}"
     ),
     # --- Telegram guruh posti: samimiy, muloqotga chaqiruvchi, savol bilan ---
     ("new", "tg_group"): (
-        "Salom, do'stlar! 👋\n\n"
-        "{name}da yangilik bor — {product} endi javonda! "
-        "Kim allaqachon ko'rib ulgurdi? 😊\n\n"
-        "Bugun kelib ko'ring — fikringizni shu yerda yozing, hammamiz o'qiyamiz!\n\n"
+        "Salom, hamkasblar! 👋\n\n"
+        "{name}ga yangi mahsulot keldi — {product}. "
+        "Hududingizda bu mahsulotga talab qanday? 😊\n\n"
+        "Narx va shartlarni bilmoqchi bo'lsangiz, yozing.\n\n"
         "📲 {phone}\n\n"
-        "💬 Savol: yangi mahsulotlardan qaysi birini birinchi sinab ko'rmoqchisiz? Izohda yozing!"
+        "💬 Savol: sizning hududingizda qaysi mahsulot eng tez ketadi? Izohda yozing!"
     ),
     ("price", "tg_group"): (
-        "Do'stlar, hafta narxlarini e'lon qilamiz 💲\n\n"
-        "{name}da bugun:\n"
-        "• {product} — narxini so'rang, aytamiz\n"
-        "• Kundalik zarur mahsulotlar — hamyonbop narxda\n\n"
-        "Narxlar sizga ma'qulmi? Qaysi mahsulot narxini bilmoqchisiz — yozing, javob beramiz! 👇\n\n"
+        "Hamkasblar, narx masalasida bir savol 💲\n\n"
+        "{name}da {product} bo'yicha shartlar ochiq: ulgurji narx, "
+        "minimal buyurtma va to'lov aniq yozilgan.\n\n"
+        "Siz hamkor tanlashda avval nimaga qaraysiz — narxgami yoki yetkazib berish barqarorligigami? 👇\n\n"
         "📲 {phone}"
     ),
     ("promo", "tg_group"): (
-        "🎉 Do'stlar, aksiya boshlanadi!\n\n"
-        "{name}da {product} xarid qilsangiz, keyingi xaridingizga chegirma! Faqat shu hafta.\n\n"
-        "Kim aksiyadan foydalanmoqchi? 👍 bosib qo'ying — qancha odam qiziqayotganini bilaylik!\n\n"
+        "🤝 Hamkasblar, hamkorlik taklifimiz bor!\n\n"
+        "{name} {product} bo'yicha yangi hamkorlar qidiryapti. "
+        "Barqaror yetkazib berish va aniq shartlar bilan ishlaymiz.\n\n"
+        "Qiziqayotganlar 👍 bosib qo'ying — batafsil yozib yuboramiz!\n\n"
         "{address_line}"
         "📲 {phone}\n\n"
-        "📊 So'rovnoma g'oyasi: \"Qaysi aksiya sizga yoqadi? — 1) Chegirma 2) Sovg'a 3) 2 tasini ol, 3-si bepul\""
+        "📊 So'rovnoma g'oyasi: \"Hamkorlikda sizga nima muhim? — 1) Narx 2) Yetkazib berish 3) To'lov sharti\""
     ),
     ("delivery", "tg_group"): (
-        "Do'stlar, bir savol: bozorga borishga vaqtingiz yetadimi? 🙂\n\n"
-        "{name} endi uyga eltib beradi! Telegram'da buyurtma qoldiring — 1 soatda yetkazamiz 🛵\n\n"
-        "Siz eltib berish xizmatidan foydalanganmisiz? Tajribangizni yozing — nima yoqdi, nimani yaxshilash kerak? 👇\n\n"
+        "Hamkasblar, bir savol: yetkazib berishda eng ko'p nima muammo bo'ladi? 🙂\n\n"
+        "{name} buyurtmani kelishilgan kunda yetkazadi — {product} omborda mavjud 🚚\n\n"
+        "Sizning tajribangizda kechikish sababi ko'pincha nima bo'ladi? Yozing, muhokama qilamiz 👇\n\n"
         "📲 Buyurtma: {phone}"
     ),
     ("story", "tg_group"): (
-        "Do'stlar, bugun sizning fikringiz kerak ❤️\n\n"
-        "\"{name} — mahallamizning sevimli do'koni\" — bu so'zlarni mijozlarimizdan eshitdik. "
-        "Siz ham biz haqimizda nima deysiz?\n\n"
-        "Izohda yozing: bizda sizga eng ko'p nima yoqadi — narxmi, sifatmi, xizmatmi? 👇\n\n"
+        "Hamkasblar, bugun tajriba almashamiz 📌\n\n"
+        "Men {name}da {product} yo'nalishida ishlayman. "
+        "Xulosam oddiy: va'da bergan kunda yetkazish — ishonchning asosi.\n\n"
+        "Sizning ishda eng muhim qoida qaysi? Izohda yozing 👇\n\n"
         "📲 {phone}\n\n"
-        "📊 So'rovnoma g'oyasi: \"Bizda sizga nima yoqadi? — 1) Arzon narx 2) Yangi mahsulotlar 3) Tezkor eltib berish\""
+        "📊 So'rovnoma g'oyasi: \"Ishonch nimadan quriladi? — 1) Aniqlik 2) Narx 3) Tezlik\""
     ),
 }
 
 TOPIC_NAMES = {
-    "new": "Yangi mahsulot / yangilik",
-    "price": "Narxlar",
-    "promo": "Aksiya / chegirma",
-    "delivery": "Eltib berish xizmati",
-    "story": "Mijoz hikoyasi / ishonch",
+    "new": "Yangi mahsulot",
+    "price": "Narx va shartlar",
+    "promo": "Hamkorlik taklifi",
+    "delivery": "Yetkazib berish / ombor",
+    "story": "Tajriba va ishonch",
 }
 
 FORMAT_NAMES = {
@@ -290,29 +344,26 @@ FORMAT_NAMES = {
 }
 
 HASHTAGS = {
-    "grocery": "#market #oziqovqat #mahallado'koni #arzon #sifatli #yetkazibberish",
-    "food": "#kafe #taom #mazali #tushlik #oshxona #yetkazibberish",
-    "other": "#biznes #xizmat #sifat #arzon",
+    "manufacturer": "#ishlabchiqarish #distributsiya #dilerlik #ulgurji #hamkorlik",
+    "dealer": "#dilerlik #distributsiya #ulgurji #yetkazibberish #hamkorlik",
+    "agent": "#savdoagenti #distributsiya #shaxsiybrend #sotuv #hamkorlik",
+    "warehouse": "#ombor #logistika #distributsiya #yetkazibberish #hamkorlik",
 }
 
 
 def _fill(profile: dict, template: str) -> str:
-    name = profile.get("name") or "Biznesingiz"
+    name = profile.get("name") or "Kompaniyangiz"
     phone = profile.get("phone") or "telefon raqamingizni yozing"
-    product = profile.get("product") or "yangi mahsulotlarimiz"
-    address = profile.get("address") or ""
-    address_line = f"📍 {address}\n" if address else ""
-    niche = profile.get("niche") or "other"
-    delivery_line = (
-        "eltib beramiz!" if niche == "grocery" else "buyurtma berishingiz mumkin!"
-    )
+    product = profile.get("product") or "mahsulotlarimiz"
+    region = profile_region(profile)
+    address_line = f"📍 {region}\n" if region else ""
+    role = profile_role(profile)
     return template.format(
         name=name,
         phone=phone,
         product=product,
         address_line=address_line,
-        delivery_line=delivery_line,
-        hashtags=HASHTAGS.get(niche, HASHTAGS["other"]),
+        hashtags=HASHTAGS.get(role, HASHTAGS["dealer"]),
     )
 
 
@@ -323,11 +374,11 @@ def generate_post(profile: dict, topic: str, fmt: str) -> dict:
         template = POST_TEMPLATES.get((topic, "post")) or POST_TEMPLATES[("new", "post")]
         fmt = "post" if (topic, "post") in POST_TEMPLATES else fmt
     sells = {
-        "new": "Yangi mahsulotni sotadi — do'konga kelish sababi beradi.",
+        "new": "Yangi mahsulotni sotadi — hamkorga yozish sababi beradi.",
         "price": "Narx shaffofligini sotadi — ishonch uyg'otadi.",
-        "promo": "Aksiyani sotadi — shu hafta buyurtma olishga undaydi.",
-        "delivery": "Qulaylikni sotadi — uyda o'tirib buyurtma berish.",
-        "story": "Ishonchni sotadi — mijoz fikri yangi mijoz olib keladi.",
+        "promo": "Hamkorlikni sotadi — yangi diler/do'kon jalb qiladi.",
+        "delivery": "Barqarorlikni sotadi — kelishilgan kunda yetkazish.",
+        "story": "Ishonchni sotadi — tajriba shaxsiy brendni kuchaytiradi.",
     }.get(topic, "")
     text = _fill(profile, template)
     return {
@@ -343,11 +394,12 @@ def generate_post(profile: dict, topic: str, fmt: str) -> dict:
 # Viral ball (0–100) — qoida asosidagi baholash
 # ---------------------------------------------------------------------------
 CTA_WORDS = (
-    "buyurtma", "keling", "yozing", "qo'ng'iroq", "telefon",
+    "buyurtma", "yozing", "qo'ng'iroq", "telefon", "bog'laning",
     "bugun", "hozir", "oling", "bosib",
 )
 BENEFIT_WORDS = (
-    "arzon", "yangi", "bepul", "chegirma", "tez", "sifat", "sovg'a", "aksiya",
+    "arzon", "yangi", "bepul", "chegirma", "tez", "sifat", "hamkorlik",
+    "barqaror", "aniq", "yetkazib",
 )
 
 
@@ -394,13 +446,13 @@ def score_virality(text: str) -> dict:
     if "?" not in first:
         tips.append("Hookni savol bilan boshlang: \"Bilarmidingiz...?\"")
     if not any(ch.isdigit() for ch in t):
-        tips.append("Raqam qo'shing — narx, muddat yoki son (masalan, \"15 daqiqada\").")
+        tips.append("Raqam qo'shing — narx, muddat yoki son (masalan, \"2 kunda yetkazamiz\").")
     if not any(w in low for w in CTA_WORDS):
-        tips.append("Oxirida aniq CTA qo'shing: \"Bugun buyurtma bering\".")
+        tips.append("Oxirida aniq CTA qo'shing: \"Narxlar ro'yxati uchun yozing\".")
     if n > 400:
         tips.append("Matnni qisqartiring — Reels'da qisqa matn ko'proq o'qiladi.")
     if n < 40:
-        tips.append("Matn juda qisqa — mahsulot foydasi yoki narx haqida bitta jumla qo'shing.")
+        tips.append("Matn juda qisqa — mahsulot yoki shartlar haqida bitta jumla qo'shing.")
     if not tips:
         tips.append("Yaxshi! Hook kuchli — shu variantni sinov Reels'da tekshiring.")
     return {"score": score, "factors": factors[:3], "tips": tips[:3]}
@@ -421,16 +473,16 @@ TRIAL_CHECKLIST = [
 def generate_trial_reel(profile: dict, topic_text: str) -> dict:
     """Sinov Reels to'plami: 3 ta hook (ball bilan), 15–30 s ssenariy,
     caption va sinov checklisti."""
-    name = profile.get("name") or "Biznesingiz"
+    name = profile.get("name") or "Kompaniyangiz"
     phone = profile.get("phone") or "telefon raqamingizni yozing"
-    product = profile.get("product") or "yangi mahsulotlarimiz"
-    niche = profile.get("niche") or "other"
+    product = profile.get("product") or "mahsulotlarimiz"
+    role = profile_role(profile)
     topic = (topic_text or "").strip() or product
-    hashtags = HASHTAGS.get(niche, HASHTAGS["other"])
+    hashtags = HASHTAGS.get(role, HASHTAGS["dealer"])
 
     hook_texts = [
         f"{topic} — 30 soniyada ko'rsataman!",
-        *get_hooks(niche)[:2],
+        *get_hooks(role)[:2],
     ]
     hooks = []
     for h in hook_texts:
@@ -453,33 +505,33 @@ def generate_trial_reel(profile: dict, topic_text: str) -> dict:
         },
         {
             "time": "3–8 s",
-            "shot": f"{product}ni yaqindan ko'rsatish — sifat va narx",
+            "shot": f"{product}ni omborda yaqindan ko'rsatish",
             "onscreen": topic.upper(),
-            "voiceover": f"Bugun {name}da — {topic}. Sifatli, arzon, hamyonbob.",
+            "voiceover": f"Bugun {name}da — {topic}. Shartlar aniq, yetkazib berish barqaror.",
         },
         {
             "time": "8–15 s",
-            "shot": "Foyda: nima uchun aynan shu mahsulot/xizmat?",
+            "shot": "Foyda: hamkorga nima beradi?",
             "onscreen": "NIMA UCHUN BIZ?",
-            "voiceover": "Nima uchun aynan biz? Yangi mahsulot, ochiq narx, samimiy xizmat.",
+            "voiceover": "Nima uchun aynan biz? Aniq narx, kelishilgan kunda yetkazish, ochiq hisob-kitob.",
         },
         {
             "time": "15–25 s",
-            "shot": "Mijoz fikri yoki do'kon ichidan kadrlar",
-            "onscreen": "MIJOZLARIMIZ NIMA DEYDI? ❤️",
-            "voiceover": "Mijozlarimiz qayta keladi — chunki narx ham, sifat ham joyida.",
+            "shot": "Ish jarayoni — ombor, marshrut, do'konlar",
+            "onscreen": "ISH JARAYONI 📌",
+            "voiceover": "Hamkorlar qayta buyurtma beradi — chunki va'da bajariladi.",
         },
         {
             "time": "25–30 s",
             "shot": f"CTA: telefon va Telegram — {phone}",
-            "onscreen": "BUGUN BUYURTMA BERING 📲",
-            "voiceover": f"Bugun buyurtma bering — {phone}. Keling, kutamiz!",
+            "onscreen": "YOZING — NARXLAR RO'YXATI 📲",
+            "voiceover": f"Narxlar ro'yxati kerak bo'lsa, yozing — {phone}.",
         },
     ]
     caption = (
-        f"{topic} ✨\n\n"
-        f"{name} — sifat, arzon narx va samimiy xizmat. "
-        f"Buyurtma: {phone}\n\n{hashtags}"
+        f"{topic} 📦\n\n"
+        f"{name} — aniq shartlar va barqaror yetkazib berish. "
+        f"Aloqa: {phone}\n\n{hashtags}"
     )
     return {
         "topic": topic,
@@ -519,7 +571,7 @@ def trial_verdict(views: int, likes: int) -> dict:
         verdict, title = "rework", "🔄 Qayta ishlash kerak"
         text = (
             f"{views} ko'rish, {likes} like ({rate:.1f}%) — hook kuchsiz chiqdi. "
-            "Boshqa hook bilan qayta sinang: savol bering yoki narxni ayting. "
+            "Boshqa hook bilan qayta sinang: savol bering yoki aniq shartni ayting. "
             "Sinov Reels'da yangi variant yarating."
         )
     return {
@@ -533,19 +585,19 @@ def trial_verdict(views: int, likes: int) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Haftalik kontent reja
+# Haftalik kontent reja — shaxsiy brend uchun (ishonch + savdo)
 # ---------------------------------------------------------------------------
 WEEK_PLAN = [
-    ("Dushanba", "reels", "new", "Yangilik — do'konda nima yangi?"),
-    ("Seshanba", "carousel", "price", "Hafta narxlari — 5 ta asosiy mahsulot"),
-    ("Chorshanba", "reels", "delivery", "Eltib berish xizmati — buyurtmadan eshikgacha"),
-    ("Payshanba", "post", "new", "Yangi kolleksiya / mahsulot tanishtiruvi"),
-    ("Shanba", "reels", "promo", "Dam olish kuni aksiyasi — oilaviy xarid"),
+    ("Dushanba", "reels", "new", "Yangi mahsulot — omborda nima bor?"),
+    ("Seshanba", "carousel", "price", "Narx va shartlar — ochiq ma'lumot"),
+    ("Chorshanba", "reels", "delivery", "Marshrut kuni — yetkazib berish jarayoni"),
+    ("Payshanba", "post", "story", "Tajriba va ishonch — ish qoidam"),
+    ("Shanba", "reels", "promo", "Hamkorlik taklifi — yangi hamkorlar uchun"),
 ]
 
 
 def generate_plan(profile: dict) -> dict:
-    name = profile.get("name") or "Biznesingiz"
+    name = profile.get("name") or "Kompaniyangiz"
     days = []
     for day, fmt, topic, title in WEEK_PLAN:
         post = generate_post(profile, topic, fmt)
@@ -562,110 +614,250 @@ def generate_plan(profile: dict) -> dict:
     return {"business": name, "days": days}
 
 
-def get_hooks(niche: str) -> list:
-    return HOOKS.get(niche) or HOOKS["other"]
-
-
 # ---------------------------------------------------------------------------
-# Sotuv maslahatlari
+# Maslahatlar bo'limlari
 # ---------------------------------------------------------------------------
-SALES_TIPS = [
+DEALER_TIPS = [
     {
-        "title": "Aksiya mexanikasi",
-        "text": "Har hafta bitta mahsulotga chegirma e'lon qiling — odamlar aynan "
-        "shu mahsulot uchun kelib, yonidan yana 2–3 ta narsa oladi. "
-        "Aksiya muddatini aniq yozing: \"faqat shanba\" degan so'z shoshiltiradi.",
+        "title": "Hudud tanlash",
+        "text": "Hududda do'konlar sonini va raqobatchilarni sanab chiqing. "
+        "Kichik hududda tartibli ishlash katta hududda tartibsiz ishlashdan "
+        "yaxshi: har do'konga o'z kunida yetib borasiz.",
     },
     {
-        "title": "Direct javob shablonlari",
-        "text": "\"Narxi qancha?\" — \"Salom! Bugungi narx __ so'm. Buyurtma bersangiz, "
-        "bugun yetkazib beramiz. Manzilingizni yozing 😊\"\n"
-        "\"Yetkazib berasizmi?\" — \"Ha, mahallamizda bepul! Telegram'da buyurtmangizni "
-        "qoldiring, 1 soatda yetkazamiz 🛵\"",
+        "title": "Shartlarni yozma kelishish",
+        "text": "Narx, minimal buyurtma, to'lov muddati va qaytarish tartibini "
+        "ish boshlashdan oldin yozma kelishing. Og'zaki kelishuv nizoda "
+        "hech kimni qutqarmaydi.",
     },
     {
-        "title": "Eski mijozni qaytarish",
-        "text": "2 haftadan beri kelmagan mijozga yozing: \"Sizni sog'indik! Shu hafta "
-        "sizga maxsus chegirma — keling, kutamiz ❤️\" Eski mijozni qaytarish "
-        "yangisini topishdan 5 baravar arzon.",
+        "title": "Ombor bilan ishlash",
+        "text": "Buyurtmani oldindan, aniq ro'yxat bilan bering va qoldiqni "
+        "haftada bir marta tekshiring. Omborda yo'q mahsulotni do'konga "
+        "va'da qilmang — ishonch shundan buziladi.",
     },
     {
-        "title": "Postda narx yozish",
-        "text": "Narxni yashirmang — narx yozilgan postga 2 baravar ko'p yozishadi. "
-        "Narxdan qo'rqqan mijoz baribir xarid qilmaydi, narxni ko'rgan mijoz esa "
-        "tayyor keladi.",
+        "title": "Agentlik tartibi",
+        "text": "Marshrut kunlarini belgilang: qaysi kun qaysi hudud. "
+        "Har tashrifda 3 narsa: qoldiq tekshirish, yangi buyurtma, "
+        "to'lov masalasi. Tartib bo'lsa, sotuv ham o'sadi.",
     },
     {
-        "title": "Maktab yonidagi do'kon",
-        "text": "Maktab ro'parasida bo'lsangiz, onalar — asosiy mijozingiz. "
-        "Bolalar uchun mahsulot, tushlikka tayyor ovqat va arzon narx — "
-        "shu uchlikni har hafta ko'rsating.",
+        "title": "Qarzga berish",
+        "text": "Yangi hamkorga birinchi buyurtmalarni kichik hajmda va "
+        "qisqa muddat bilan bering. To'lov tartibini ko'rgandan keyingina "
+        "limitni oshiring.",
     },
 ]
 
+MANUFACTURER_TIPS = [
+    {
+        "title": "Diler tanlash",
+        "text": "Avval 3 narsani tekshiring: ombori va transporti bormi, "
+        "hududda do'konlar bilan aloqasi qanday, avval kimlar bilan "
+        "ishlagan. Katta va'da emas, aniq reja so'rang.",
+    },
+    {
+        "title": "Hudud taqsimoti",
+        "text": "Bir hududga bitta mas'ul diler belgilang — ikki diler "
+        "bir hududda narx urushi boshlaydi. Hudud chegarasini yozma "
+        "kelishing.",
+    },
+    {
+        "title": "Agentlarni boshqarish",
+        "text": "Agentga aniq vazifa bering: kuniga nechta do'kon, qaysi "
+        "mahsulotga urg'u, hisobot qachon. Vazifa aniq bo'lmasa, "
+        "hisobot ham aniq bo'lmaydi.",
+    },
+    {
+        "title": "Motivatsiya",
+        "text": "Bonusni faqat sotuv hajmiga emas, to'lov yig'ilishiga ham "
+        "bog'lang. Aks holda ombor bo'shaydi, pul esa kelmaydi. "
+        "Shartlarni oy boshida e'lon qiling, o'rtada o'zgartirmang.",
+    },
+    {
+        "title": "Hisobot tizimi",
+        "text": "Haftalik qisqa hisobot yetarli: sotuv, qoldiq, qarzlar, "
+        "yangi do'konlar. Raqamlar bitta jadvalda bo'lsa, muammoni "
+        "erta ko'rasiz.",
+    },
+]
+
+AI_TIPS = [
+    {
+        "title": "CRM — mijozlar bazasi",
+        "text": "Do'konlar ro'yxati, aloqa va buyurtma tarixini bitta "
+        "joyda saqlang. Boshida oddiy jadval ham yetadi; muhimi — "
+        "ma'lumot bitta odamning xotirasida qolmasligi.",
+    },
+    {
+        "title": "Ombor hisobi",
+        "text": "Kirim-chiqim va qoldiqni elektron hisobda yuriting. "
+        "Har hafta qoldiqni amalda sanab, hisob bilan solishtiring — "
+        "farq chiqsa, sababini o'sha kuni toping.",
+    },
+    {
+        "title": "Telegram orqali savdo",
+        "text": "Narxlar ro'yxati va yangiliklarni kanal yoki guruhda "
+        "e'lon qiling, buyurtmani bot yoki yozishma orqali qabul qiling. "
+        "Har e'londa aloqa raqami bo'lsin.",
+    },
+    {
+        "title": "Instagram — shaxsiy brend",
+        "text": "Haftada 3–5 post: mahsulot, ish jarayoni, tajriba. "
+        "Maqsad — obunachi soni emas, hududdagi do'kon egalarining "
+        "sizni tanishi va ishonishi.",
+    },
+    {
+        "title": "AI yordamchilar",
+        "text": "Post matni, e'lon va hisobot shablonlarini AI bilan "
+        "tayyorlang, lekin narx va shartlarni o'zingiz tekshiring. "
+        "AI yozadi, qarorni siz qabul qilasiz.",
+    },
+]
+
+TIPS_SECTIONS = {
+    "dealer": DEALER_TIPS,
+    "manufacturer": MANUFACTURER_TIPS,
+    "ai": AI_TIPS,
+}
+
+# Orqaga moslik: eski nom
+SALES_TIPS = DEALER_TIPS
+
+
+def get_tips(section: str = "dealer") -> list:
+    return TIPS_SECTIONS.get(section) or DEALER_TIPS
+
 
 # ---------------------------------------------------------------------------
-# Mosi maslahati — qoida asosida savol-javob (MVP)
+# Musodan so'rash — qoida asosida savol-javob
 # ---------------------------------------------------------------------------
-MOSI_RULES = [
+MUSO_RULES = [
     (
-        ("narx", "qancha", "narxi"),
-        "Narxni postda ochiq yozing — narx yozilgan postga 2 baravar ko'p yozishadi. "
-        "Narxni yashirish mijozni emas, sizni yo'qotadi. Hafta narxlari karuselini "
-        "har seshanba chiqaring.",
+        ("hudud", "territoriya", "rayon"),
+        "Hududni tanlashda 3 narsaga qarang: do'konlar soni, raqobatchilar "
+        "va yetkazib berish masofasi. Kichik hududda tartibli ishlash "
+        "katta hududda tartibsiz ishlashdan yaxshi. Batafsil — "
+        "\"Dilerlik maslahatlari\" bo'limida.",
     ),
     (
-        ("reels", "video", "rolik"),
-        "Reels — sizning eng kuchli format. Birinchi 3 soniyada hook bo'lishi shart: "
-        "savol bering yoki kutilmagan narxni ayting. Haftasiga kamida 3 ta Reels "
-        "chiqaring, har biri bitta mahsulot yoki bitta g'oya haqida.",
+        ("diler bo'l", "dilerlikni boshla", "distributsiya boshla", "agent bo'l"),
+        "Boshlash tartibi: 1) mahsulot va hududni tanlang; 2) shartlarni "
+        "yozma kelishing (narx, minimal buyurtma, to'lov); 3) kichik "
+        "hajmdan boshlab, to'lov tartibini ko'ring; 4) marshrut kunlarini "
+        "belgilang. Birinchi oy maqsad — tartib, katta hajm emas.",
     ),
     (
-        ("aksiya", "chegirma", "skidka"),
-        "Aksiya har doim muddatli bo'lsin: \"faqat shu hafta\" yoki \"faqat shanba\". "
-        "Muddat bo'lmasa, odam ertaga deb o'ylaydi — ertaga esa unutadi. "
-        "Bitta mahsulotga chegirma qiling, qolganini to'liq narxda sotib oladi.",
+        ("dilerni qanday", "diler tanla", "agentni qanday", "agent tanla", "hamkorni qanday", "hamkor tanla"),
+        "Diler tanlashda tekshiring: ombor va transport bormi, hududda "
+        "do'konlar bilan aloqasi qanday, avval kimlar bilan ishlagan. "
+        "Katta va'da emas, aniq reja so'rang. Batafsil — "
+        "\"Ishlab chiqaruvchilar uchun\" bo'limida.",
     ),
     (
-        ("obunachi", "follower", "auditoriya"),
-        "Obunachi soni emas, mahalla muhim. 100 ta mahalla obunachisi 10 000 ta "
-        "begona obunachidan qimmat — chunki ular haqiqatan xarid qiladi. "
-        "Har postda manzil va telefonni yozing.",
+        ("motivatsiya", "bonus", "rag'bat"),
+        "Bonusni faqat sotuv hajmiga emas, to'lov yig'ilishiga ham "
+        "bog'lang. Shartlarni oy boshida e'lon qiling va o'rtada "
+        "o'zgartirmang — ishonch shundan quriladi.",
     ),
     (
-        ("direct", "javob", "mijoz yozsa"),
-        "Direct'ga 1 soat ichida javob bering — kech javob buyurtmani yo'qotadi. "
-        "Tayyor shablonlar: narx, yetkazib berish, manzil. Shablonlar \"Sotuv "
-        "maslahatlari\" bo'limida.",
+        ("hisobot", "otchyot", "nazorat"),
+        "Haftalik qisqa hisobot yetarli: sotuv, qoldiq, qarzlar, yangi "
+        "do'konlar. Raqamlar bitta jadvalda bo'lsa, muammoni erta "
+        "ko'rasiz. Agentga vazifani aniq bering: kuniga nechta do'kon, "
+        "hisobot qachon.",
     ),
     (
-        ("eltib", "yetkazib", "dostavka"),
-        "Eltib berish — sizning ustunligingiz. Har postda eslatib turing: "
-        "\"Telegram'da buyurtma bering — 1 soatda yetkazamiz 🛵\" "
-        "Buyurtma boti yoki telefon raqamingiz har doim ko'rinib tursin.",
+        ("ombor", "qoldiq", "inventar"),
+        "Ombor tartibi: har mahsulotning o'z joyi, kirim-chiqim elektron "
+        "hisobda, haftada bir marta qoldiq tekshiruvi. Omborda yo'q "
+        "mahsulotni hamkorga va'da qilmang. Batafsil — \"AI va dasturlar\" "
+        "bo'limida.",
+    ),
+    (
+        ("crm", "dastur", "elektron", "hisob kitob", "hisob-kitob"),
+        "Boshida oddiy jadval ham yetadi: do'konlar ro'yxati, aloqa, "
+        "buyurtma va to'lov tarixi bitta joyda bo'lsin. Hajm o'sganda "
+        "CRM va ombor dasturiga o'tasiz. Batafsil — \"AI va dasturlar\" "
+        "bo'limida.",
+    ),
+    (
+        ("ai", "sun'iy intellekt", "chatgpt", "neyrotarmoq"),
+        "AI dan post matni, e'lon va hisobot shablonlari tayyorlashda "
+        "foydalaning. Lekin narx va shartlarni o'zingiz tekshiring: "
+        "AI yozadi, qarorni siz qabul qilasiz.",
+    ),
+    (
+        ("shaxsiy brend", "instagram", "sahifa", "obunachi"),
+        "Shaxsiy brend maqsadi — obunachi soni emas, hududdagi do'kon "
+        "egalarining sizni tanishi. Haftada 3–5 post: mahsulot, ish "
+        "jarayoni, tajriba. \"Shaxsiy brend\" bo'limida tayyor post va "
+        "haftalik reja bor.",
+    ),
+    (
+        ("reels", "video", "rolik", "hook"),
+        "Reelsning birinchi 3 soniyasi hal qiladi: savol bering yoki "
+        "aniq shartni ayting. Ombordagi mahsulot, marshrut va ish "
+        "jarayoni — tayyor mavzular. \"Hooklar\" bo'limida rolga mos "
+        "hooklar bor.",
+    ),
+    (
+        ("narx", "qancha", "narxi", "chegirma"),
+        "Narx va shartlarni ochiq ayting — yashirilgan narx ishonchni "
+        "yo'qotadi. Ulgurji narx, minimal buyurtma va to'lov muddatini "
+        "yozma kelishing. Narxlar ro'yxatini so'ragan hamkorga o'sha "
+        "kuni yuboring.",
+    ),
+    (
+        ("qarz", "nasiya", "to'lov kechik"),
+        "Yangi hamkorga kichik hajm va qisqa muddat bilan boshlang. "
+        "To'lov kechiksa, yangi buyurtmadan oldin eski qarz masalasini "
+        "hal qiling. Limitni faqat tartibli to'lovdan keyin oshiring.",
+    ),
+    (
+        ("do'kon top", "mijoz top", "yangi do'kon", "sotuv oshir", "sotuvni oshir"),
+        "Yangi do'kon topishda marshrut tartibi yordam beradi: hududni "
+        "kunlarga bo'ling, har tashrifda qoldiq, buyurtma va to'lov "
+        "masalasini ko'ring. Shaxsiy sahifangiz ham do'kon egalariga "
+        "sizni tanitadi.",
+    ),
+    (
+        ("telegram", "kanal", "guruh"),
+        "Telegramda narxlar ro'yxati va yangiliklarni e'lon qiling, "
+        "buyurtmani yozishma orqali qabul qiling. Har e'londa aloqa "
+        "raqami bo'lsin. DistroHub kanalida e'lon berish ham yangi "
+        "hamkor topishga yordam beradi.",
     ),
     (
         ("post", "kontent", "nima yozsam"),
-        "Haftada 5 ta post yetarli: dushanba — yangilik, seshanba — narxlar, "
-        "chorshanba — eltib berish, payshanba — yangi mahsulot, shanba — aksiya. "
-        "Kontent reja bo'limida tayyor rejangiz bor — shundan boshlang.",
+        "Haftada 5 ta post yetarli: dushanba — yangi mahsulot, seshanba — "
+        "narx va shartlar, chorshanba — yetkazib berish, payshanba — "
+        "tajriba, shanba — hamkorlik taklifi. \"Kontent reja\" bo'limida "
+        "tayyor rejangiz bor.",
     ),
 ]
 
 
-def mosi_answer(question: str, profile: dict) -> str:
+def muso_answer(question: str, profile: dict) -> str:
     """Qoida asosida javob; mos qoida topilmasa — umumiy yo'nalish."""
     q = (question or "").lower()
-    for keywords, answer in MOSI_RULES:
+    for keywords, answer in MUSO_RULES:
         if any(k in q for k in keywords):
             return answer
-    name = profile.get("name") or "biznesingiz"
+    name = profile.get("name") or "ishingiz"
     return (
-        f"Yaxshi savol! {name} uchun asosiy qoida: har bir post bitta narsani "
-        "sotishi kerak — mahsulot, aksiya yoki qulaylik. Savolingizni aniqroq yozing: "
-        "masalan, \"narxni qanday e'lon qilaman?\" yoki \"Reels uchun g'oya bering\". "
-        "Yoki \"Post generatori\" bo'limida tayyor post oling — u profilingizga mos yoziladi."
+        f"Yaxshi savol! {name} uchun asosiy qoida: shartlar aniq, "
+        "yetkazib berish barqaror, hisob-kitob ochiq bo'lsin. "
+        "Savolingizni aniqroq yozing: masalan, \"hududni qanday tanlayman?\", "
+        "\"dilerni qanday tanlayman?\" yoki \"shaxsiy brendni qanday quraman?\". "
+        "Yoki menyudagi bo'limlardan birini oching — u yerda tayyor "
+        "maslahatlar bor."
     )
+
+
+# Orqaga moslik: eski funksiya nomi
+mosi_answer = muso_answer
 
 
 def week_key(today: date | None = None) -> str:

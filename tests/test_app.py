@@ -18,11 +18,11 @@ import app as app_module  # noqa: E402
 from telegram_api import SENT_MESSAGES  # noqa: E402
 
 PROFILE = {
-    "name": "Nodir Market",
-    "niche": "grocery",
-    "address": "Shahrixon, maktab ro'parasida",
-    "phone": "+99893 577 32 72",
-    "product": "yangi sabzavotlar",
+    "name": "Jasur — savdo agenti",
+    "role": "agent",
+    "region": "Andijon viloyati, Shahrixon tumani",
+    "phone": "+99890 123 45 67",
+    "product": "oziq-ovqat mahsulotlari",
 }
 
 
@@ -39,7 +39,7 @@ class TestApp(unittest.TestCase):
     def test_mini_app_page(self):
         r = self.client.get("/")
         self.assertEqual(r.status_code, 200)
-        self.assertIn("Rekoson", r.get_data(as_text=True))
+        self.assertIn("DistroHub yordamchisi", r.get_data(as_text=True))
         r = self.client.get("/webapp/app.js")
         self.assertEqual(r.status_code, 200)
         r = self.client.get("/webapp/style.css")
@@ -53,7 +53,7 @@ class TestApp(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         data = r.get_json()
         self.assertTrue(data["ok"])
-        self.assertIn("Nodir Market", data["post"]["text"])
+        self.assertIn("Jasur", data["post"]["text"])
 
     def test_api_post_bad_input(self):
         r = self.client.post(
@@ -70,28 +70,29 @@ class TestApp(unittest.TestCase):
             self.assertEqual(r.status_code, 200)
             data = r.get_json()
             self.assertTrue(data["ok"])
-            self.assertIn("Nodir Market", data["post"]["text"])
-            self.assertIn("+99893 577 32 72", data["post"]["text"])
+            self.assertIn("Jasur", data["post"]["text"])
+            self.assertIn("+99890 123 45 67", data["post"]["text"])
         page = self.client.get("/").get_data(as_text=True)
         self.assertIn("tg_channel", page)
         self.assertIn("tg_group", page)
 
-    def test_api_plan_hooks_tips_mosi(self):
+    def test_api_plan_hooks_tips_muso(self):
         r = self.client.post("/api/plan", json={"profile": PROFILE})
         self.assertEqual(len(r.get_json()["plan"]["days"]), 5)
-        r = self.client.get("/api/hooks?niche=food")
+        r = self.client.get("/api/hooks?role=dealer")
         self.assertGreaterEqual(len(r.get_json()["hooks"]), 5)
-        r = self.client.get("/api/tips")
-        self.assertGreaterEqual(len(r.get_json()["tips"]), 3)
+        for section in ("dealer", "manufacturer", "ai"):
+            r = self.client.get(f"/api/tips?section={section}")
+            self.assertGreaterEqual(len(r.get_json()["tips"]), 3, section)
         r = self.client.post(
-            "/api/mosi", json={"profile": PROFILE, "question": "Narxni qanday e'lon qilaman?"}
+            "/api/muso", json={"profile": PROFILE, "question": "Hududni qanday tanlayman?"}
         )
-        self.assertIn("Narx", r.get_json()["answer"])
+        self.assertIn("Hudud", r.get_json()["answer"])
 
     def test_api_trial_and_verdict_and_score(self):
         r = self.client.post(
             "/api/trial",
-            json={"profile": PROFILE, "topic": "Shanba aksiyasi"},
+            json={"profile": PROFILE, "topic": "Yangi mahsulot omborga keldi"},
         )
         self.assertEqual(r.status_code, 200)
         trial = r.get_json()["trial"]
@@ -160,7 +161,7 @@ class TestApp(unittest.TestCase):
 
         send(data="trial", uid=1)
         self.assertIn("Sinov Reels", SENT_MESSAGES[-1]["payload"]["text"])
-        send(text="Shanba aksiyasi", uid=2)
+        send(text="Yangi mahsulot omborga keldi", uid=2)
         last = SENT_MESSAGES[-1]["payload"]["text"]
         self.assertIn("hook", last.lower())
         self.assertIn("Ssenariy", last)
@@ -202,9 +203,9 @@ class TestApp(unittest.TestCase):
         # Ikkinchi kun matnini tahrirlash
         send(data="editplan:1", uid=3)
         self.assertIn("yangi matnni", SENT_MESSAGES[-1]["payload"]["text"])
-        send(text="Seshanba narxlar — yangi matn", uid=4)
+        send(text="Seshanba shartlar — yangi matn", uid=4)
         self.assertIn("yangilandi", SENT_MESSAGES[-2]["payload"]["text"])
-        self.assertIn("Seshanba narxlar — yangi matn", SENT_MESSAGES[-1]["payload"]["text"])
+        self.assertIn("Seshanba shartlar — yangi matn", SENT_MESSAGES[-1]["payload"]["text"])
 
     def test_webhook_start_sends_menu(self):
         update = {
@@ -220,7 +221,7 @@ class TestApp(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertTrue(r.get_json()["ok"])
         self.assertEqual(len(SENT_MESSAGES), 1)
-        self.assertIn("Rekoson SMM", SENT_MESSAGES[0]["payload"]["text"])
+        self.assertIn("DistroHub yordamchisi", SENT_MESSAGES[0]["payload"]["text"])
 
     def test_welcome_funnel_new_user(self):
         """Yangi foydalanuvchi /start -> xush kelibsiz voronkasi, namuna va tariflar ishlaydi."""
@@ -253,7 +254,7 @@ class TestApp(unittest.TestCase):
         self.assertIn("149 000", SENT_MESSAGES[-1]["payload"]["text"])
         self.assertIn("299 000", SENT_MESSAGES[-1]["payload"]["text"])
         send(data="welcome_start", uid=4)
-        self.assertIn("Biznesingiz nomi", SENT_MESSAGES[-1]["payload"]["text"])
+        self.assertIn("Ismingiz yoki kompaniyangiz nomi", SENT_MESSAGES[-1]["payload"]["text"])
 
     def test_webhook_full_profile_flow(self):
         user = {"id": 222, "first_name": "Test"}
@@ -277,27 +278,37 @@ class TestApp(unittest.TestCase):
 
         send(text="/start", uid=1)
         send(data="profile", uid=2)
-        send(text="Nodir Market", uid=3)
-        send(data="niche:grocery", uid=4)
-        send(text="Shahrixon", uid=5)
-        send(text="+99893 577 32 72", uid=6)
-        send(text="yangi sabzavotlar", uid=7)
+        send(text="Jasur — savdo agenti", uid=3)
+        send(data="role:agent", uid=4)
+        send(text="Andijon viloyati, Shahrixon tumani", uid=5)
+        send(text="+99890 123 45 67", uid=6)
+        send(text="oziq-ovqat mahsulotlari", uid=7)
         last = SENT_MESSAGES[-1]["payload"]["text"]
         self.assertIn("Profil tayyor", last)
-        self.assertIn("Nodir Market", last)
+        self.assertIn("Jasur", last)
+        self.assertIn("Savdo agenti", last)
 
         # Post generatori: mavzu + format
         send(data="post", uid=8)
         send(data="topic:delivery", uid=9)
         send(data="format:post", uid=10)
         last = SENT_MESSAGES[-1]["payload"]["text"]
-        self.assertIn("eltib beramiz", last)
-        self.assertIn("Nodir Market", last)
+        self.assertIn("yetkazamiz", last)
+        self.assertIn("Jasur", last)
 
-        # Mosi maslahati
-        send(data="mosi", uid=11)
-        send(text="Narxni qanday e'lon qilaman?", uid=12)
-        self.assertIn("Narx", SENT_MESSAGES[-1]["payload"]["text"])
+        # Musodan so'rash
+        send(data="muso", uid=11)
+        self.assertIn("Musodan so'rash", SENT_MESSAGES[-1]["payload"]["text"])
+        send(text="Hududni qanday tanlayman?", uid=12)
+        self.assertIn("Hudud", SENT_MESSAGES[-1]["payload"]["text"])
+
+        # Maslahatlar bo'limlari
+        send(data="tips:dealer", uid=22)
+        self.assertIn("Dilerlik maslahatlari", SENT_MESSAGES[-1]["payload"]["text"])
+        send(data="tips:manufacturer", uid=23)
+        self.assertIn("Ishlab chiqaruvchilar uchun", SENT_MESSAGES[-1]["payload"]["text"])
+        send(data="tips:ai", uid=24)
+        self.assertIn("AI va dasturlar", SENT_MESSAGES[-1]["payload"]["text"])
 
         # Bepul limit: jami 3 ta postdan keyin 4-chisi rad etiladi
         # (1 ta delivery + 1 ta new + 1 ta promo = 3 ta)

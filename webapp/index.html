@@ -3,66 +3,68 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Rekoson SMM — cho'ntakdagi SMM bo'limi</title>
+<title>Rekoson — DistroHub yordamchisi</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="/webapp/style.css">
 </head>
 <body>
 <div class="app">
   <header>
-    <div class="logo">Rekoson <span>SMM</span></div>
-    <p class="tagline">Oziq-ovqat biznesi uchun cho'ntakdagi SMM bo'limi</p>
+    <div class="logo">Rekoson <span>DistroHub yordamchisi</span></div>
+    <p class="tagline">Distributsiya, dilerlik va savdo agentligi uchun yordamchi</p>
   </header>
 
   <nav class="tabs" id="tabs">
-    <button data-tab="profile" class="active">🏠 Profil</button>
+    <button data-tab="profile" class="active">👤 Profil</button>
     <button data-tab="post">✍️ Post</button>
     <button data-tab="plan">🗓 Reja</button>
     <button data-tab="trial">🎬 Sinov Reels</button>
     <button data-tab="week">✅ Hafta</button>
     <button data-tab="hooks">🎬 Hooklar</button>
-    <button data-tab="mosi">🤖 Mosi</button>
+    <button data-tab="tips">🤝 Maslahatlar</button>
+    <button data-tab="mosi">💬 Muso</button>
   </nav>
 
   <!-- Profil -->
   <section id="tab-profile" class="tab active">
-    <h2>Biznes profili</h2>
-    <p class="hint">Profilni to'ldiring — har bir post aynan sizning biznesingizga mos yoziladi.</p>
-    <label>Biznes nomi
-      <input id="p-name" type="text" placeholder="Masalan: Nodir Market">
+    <h2>Profil</h2>
+    <p class="hint">Profilni to'ldiring — post va maslahatlar rolingizga mos beriladi.</p>
+    <label>Ism / kompaniya nomi
+      <input id="p-name" type="text" placeholder="Masalan: Jasur — savdo agenti">
     </label>
-    <label>Nisha
+    <label>Rolingiz
       <select id="p-niche">
-        <option value="grocery">Oziq-ovqat savdo do'koni</option>
-        <option value="food">Umumiy ovqatlanish maskani</option>
-        <option value="other">Boshqa biznes</option>
+        <option value="dealer">Diler / distributsiya</option>
+        <option value="agent">Savdo agenti</option>
+        <option value="manufacturer">Ishlab chiqaruvchi</option>
+        <option value="warehouse">Omborchi / katta ombor</option>
       </select>
     </label>
-    <label>Manzil
-      <input id="p-address" type="text" placeholder="Masalan: Shahrixon, maktab ro'parasida">
+    <label>Hudud
+      <input id="p-address" type="text" placeholder="Masalan: Andijon viloyati, Shahrixon tumani">
     </label>
     <label>Telefon
-      <input id="p-phone" type="tel" placeholder="+99893 577 32 72">
+      <input id="p-phone" type="tel" placeholder="+99890 123 45 67">
     </label>
-    <label>Asosiy mahsulot / xizmat
-      <input id="p-product" type="text" placeholder="Masalan: yangi sabzavotlar, bolalar kiyimlari">
+    <label>Mahsulot yo'nalishi
+      <input id="p-product" type="text" placeholder="Masalan: oziq-ovqat mahsulotlari">
     </label>
     <button class="primary" id="save-profile">Saqlash</button>
     <p class="saved" id="profile-saved" hidden>✅ Profil saqlandi</p>
-    <button class="link" id="fill-demo">Namuna to'ldirish (Nodir Market)</button>
+    <button class="link" id="fill-demo">Namuna to'ldirish</button>
   </section>
 
   <!-- Post generatori -->
   <section id="tab-post" class="tab">
-    <h2>Post generatori</h2>
+    <h2>Shaxsiy brend posti</h2>
     <p class="hint">Mavzu va formatni tanlang — tayyor post olasiz. Bepul tarif: haftasiga 3 ta post.</p>
     <label>Mavzu
       <select id="post-topic">
-        <option value="new">Yangi mahsulot / yangilik</option>
-        <option value="price">Narxlar</option>
-        <option value="promo">Aksiya / chegirma</option>
-        <option value="delivery">Eltib berish xizmati</option>
-        <option value="story">Mijoz hikoyasi / ishonch</option>
+        <option value="new">Yangi mahsulot</option>
+        <option value="price">Narx va shartlar</option>
+        <option value="promo">Hamkorlik taklifi</option>
+        <option value="delivery">Yetkazib berish / ombor</option>
+        <option value="story">Tajriba va ishonch</option>
       </select>
     </label>
     <label>Format
@@ -93,7 +95,7 @@
     <h2>Sinov Reels</h2>
     <p class="hint">Reels avval obunachi bo'lmaganlarga ko'rsatiladi. 3 ta hook, ssenariy va checklist olasiz.</p>
     <label>Reels mavzusi / kadr tavsifi
-      <input id="trial-topic" type="text" placeholder="Masalan: Shanba aksiyasi — 2 tasini ol, 3-si bepul">
+      <input id="trial-topic" type="text" placeholder="Masalan: Yangi mahsulot omborga keldi">
     </label>
     <button class="primary" id="gen-trial">Sinov Reels yaratish</button>
     <div class="result" id="trial-result" hidden></div>
@@ -123,20 +125,27 @@
     <p class="hint">Reelsning birinchi 3 soniyasi — tomoshabinni to'xtatadigan jumla.</p>
     <button class="primary" id="gen-hooks">Hooklarni ko'rish</button>
     <div class="result" id="hooks-result" hidden></div>
-    <h3 class="sub">💰 Sotuv maslahatlari</h3>
-    <button class="secondary" id="gen-tips">Maslahatlarni ko'rish</button>
+  </section>
+
+  <!-- Maslahatlar -->
+  <section id="tab-tips" class="tab">
+    <h2>Maslahatlar</h2>
+    <p class="hint">Bo'limni tanlang — amaliy tavsiyalar olasiz.</p>
+    <button class="primary" data-tips="dealer">🤝 Dilerlik maslahatlari</button>
+    <button class="primary" data-tips="manufacturer">🏭 Ishlab chiqaruvchilar uchun</button>
+    <button class="primary" data-tips="ai">🤖 AI va dasturlar</button>
     <div class="result" id="tips-result" hidden></div>
   </section>
 
-  <!-- Mosi -->
+  <!-- Muso -->
   <section id="tab-mosi" class="tab">
-    <h2>Mosi maslahati</h2>
-    <p class="hint">Men — sizning SMM menejeringiz o'rnida ishlaydigan maslahatchi. Biznesingizni bilaman, maslahatim ham shunga mos.</p>
+    <h2>Musodan so'rash</h2>
+    <p class="hint">Men — Muso, DistroHub yordamchisiman. Profilingizni bilaman, maslahatim rolingizga mos.</p>
     <div class="chips">
-      <button data-q="Narxni qanday e'lon qilaman?">Narxni qanday e'lon qilaman?</button>
-      <button data-q="Reels uchun g'oya bering">Reels uchun g'oya bering</button>
-      <button data-q="Aksiyani qanday o'tkazaman?">Aksiyani qanday o'tkazaman?</button>
-      <button data-q="Direct'ga qanday javob beraman?">Direct'ga qanday javob beraman?</button>
+      <button data-q="Hududni qanday tanlayman?">Hududni qanday tanlayman?</button>
+      <button data-q="Dilerni qanday tanlayman?">Dilerni qanday tanlayman?</button>
+      <button data-q="Shaxsiy brendni qanday quraman?">Shaxsiy brendni qanday quraman?</button>
+      <button data-q="Ombor hisobini qaysi dasturda yuritaman?">Ombor hisobini qaysi dasturda yuritaman?</button>
     </div>
     <label>Savolingiz
       <input id="mosi-q" type="text" placeholder="Savolingizni yozing...">
@@ -146,7 +155,7 @@
   </section>
 
   <footer>
-    <p>Rekoson SMM · MVP · Bepul tarif: haftasiga 3 ta post</p>
+    <p>Rekoson — DistroHub yordamchisi · Bepul tarif: haftasiga 3 ta post</p>
   </footer>
 </div>
 <script src="/webapp/app.js"></script>

@@ -1,17 +1,20 @@
-# Rekoson SMM — Telegram bot + Mini App (MVP)
+# Rekoson — DistroHub yordamchisi (Telegram bot + Mini App)
 
-**Rekoson SMM** — kichik tadbirkorlar (oziq-ovqat do'konlari, umumiy ovqatlanish
-maskanlari) uchun cho'ntakdagi SMM bo'limi. Telegram boti @rekoson_bot ichida
-ishlaydi.
+**Rekoson** — DistroHub yordamchisi: distributsiya, dilerlik, ombor va
+savdo agentligi sohasidagi odamlar, shuningdek ishlab chiqaruvchilar va
+katta omborlar uchun Telegram boti (@rekoson_bot) va Mini App.
 
-**Nima bor (MVP):**
-- 🏠 **Biznes profili** — 5 qadamli suhbat: nom, nisha, manzil, telefon, mahsulot
-- ✍️ **Post generatori** — mavzu + format tanlab, tayyor post (caption, hashtag, CTA)
-- 🗓 **Kontent reja** — 1 haftalik reja (5 ta post, har birining sotuv maqsadi bilan)
-- 🎬 **Hooklar** — Reels uchun birinchi 3 soniya jumlalari (nisha bo'yicha)
-- 💰 **Sotuv maslahatlari** — aksiya mexanikasi, Direct shablonlari, eski mijozni qaytarish
-- 🤖 **Mosi maslahati** — savol-javob: biznes profiliga mos maslahat
-- 📱 **Mini App** — botdagi hamma funksiya Telegram ichida ochiladigan veb-ilovada
+**Nima bor:**
+- 👤 **Profil** — suhbat: ism/kompaniya, rol (ishlab chiqaruvchi / diler /
+  savdo agenti / omborchi), hudud, telefon, mahsulot yo'nalishi
+- ✍️ **Shaxsiy brend** — post generatori va 1 haftalik kontent reja
+  (ishonch + savdo; mavzu + format tanlab tayyor post)
+- 🎬 **Hooklar** — Reels uchun birinchi 3 soniya jumlalari (rol bo'yicha)
+- 🤝 **Dilerlik maslahatlari** — hudud, shartlar, ombor bilan ishlash, agentlik tartibi
+- 🏭 **Ishlab chiqaruvchilar uchun** — diler/agent tanlash, boshqarish, motivatsiya, hisobot
+- 🤖 **AI va dasturlar** — CRM, ombor hisobi, Telegram/Instagram savdo, AI tavsiyalari
+- 💬 **Musodan so'rash** — savol-javob: profilga mos maslahat
+- 📱 **Mini App** — botdagi funksiyalar Telegram ichida ochiladigan veb-ilovada
 - 🆓 **Bepul tarif** — haftasiga 3 ta post (limit tugasa, obuna haqida xabar beriladi)
 
 **Muhim qoida:** har bir post bitta savolga javob beradi — «Bu post nimani sotadi?»
@@ -24,14 +27,14 @@ ishlaydi.
 - Ma'lumot — JSON fayl (`data/profiles.json`); Render bepul tarifida fayl ephemer,
   keyingi bosqichda PostgreSQL ga o'tkaziladi
 - LLM ulanadigan bo'lsa, faqat `generator.py` dagi `generate_post`, `generate_plan`,
-  `mosi_answer` funksiyalari ichi almashadi — bot va Mini App o'zgarmaydi
+  `muso_answer` funksiyalari ichi almashadi — bot va Mini App o'zgarmaydi
 
 ## Fayllar
 
 ```
 rekoson-smm/
 ├── app.py              # Flask: webhook + Mini App + API
-├── bot.py              # Bot oqimi (menyu, profil suhbati, generator)
+├── bot.py              # Bot oqimi (menyu, profil: rol/hudud, generator)
 ├── generator.py        # Kontent dvigateli (shablonlar, hooklar, maslahatlar)
 ├── storage.py          # JSON saqlash (profil + bepul limit hisobi)
 ├── telegram_api.py     # Bot API chaqiruvlari (token faqat env dan)
@@ -41,7 +44,7 @@ rekoson-smm/
 │   ├── index.html
 │   ├── style.css
 │   └── app.js
-└── tests/              # 15 ta test (generator + webhook oqimi + API)
+└── tests/              # 34 ta test (generator + webhook oqimi + API)
     ├── test_generator.py
     └── test_app.py
 ```
@@ -74,7 +77,7 @@ Token faqat muhit o'zgaruvchisi (`BOT_TOKEN`) orqali beriladi.
 cd rekoson-smm
 git init
 git add .
-git commit -m "Rekoson SMM MVP: bot + Mini App"
+git commit -m "Rekoson — DistroHub yordamchisi: bot + Mini App"
 git branch -M main
 git remote add origin https://github.com/<github-username>/rekoson-smm.git
 git push -u origin main
@@ -112,11 +115,5 @@ git push -u origin main
 - **To'lov (Click/Payme)** va **mutaxassislar marketpleysi** MVP ga kirmaydi —
   pilot natijasidan keyin qo'shiladi.
 - **Avtomatik nashr qilish** yo'q — bot tayyor matnni beradi, foydalanuvchi o'zi joylaydi.
-- **Mosi maslahati** hozir qoida asosida ishlaydi (kalit so'zlar bo'yicha);
+- **Musodan so'rash** hozir qoida asosida ishlaydi (kalit so'zlar bo'yicha);
   to'liq LLM javoblari keyingi bosqichda ulanadi.
-
-## Pilot — Nodir Market
-
-Birinchi pilot biznes: **Nodir Market** (@nod1r_market, 132 obunachi).
-Kontent reja: `~/workspace/goals/kichik-tadbirkorlar-uchun-smm-xizmati/files/nodir-market-birinchi-kontent-reja.md`
-Mini App dagi «Namuna to'ldirish» tugmasi Nodir Market profilini to'ldiradi.

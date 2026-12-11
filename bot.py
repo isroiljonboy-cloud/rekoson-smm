@@ -1,13 +1,15 @@
-"""Rekoson SMM — Telegram bot (webhook, Flask orqali).
+"""Rekoson — DistroHub yordamchisi: Telegram bot (webhook, Flask orqali).
+
+Auditoriya: distributsiya, dilerlik, ombor va savdo agentligi odamlari,
+ishlab chiqaruvchilar va katta omborlar.
 
 Foydalanuvchi oqimi:
   /start -> asosiy menyu
-  Biznes profili -> 5 qadamli suhbat (nom, nisha, manzil, telefon, mahsulot)
-  Post generatori -> mavzu + format tanlash -> tayyor post
-  Kontent reja -> 1 haftalik reja
-  Hooklar -> nisha bo'yicha hooklar ro'yxati
-  Sotuv maslahatlari -> 5 ta maslahat
-  Mosi maslahati -> savol yozish -> qoida asosida javob
+  Profil -> suhbat (nom, rol, hudud, telefon, mahsulot yo'nalishi)
+  Shaxsiy brend -> post generatori + kontent reja
+  Hooklar -> rol bo'yicha hooklar ro'yxati
+  Dilerlik maslahatlari / Ishlab chiqaruvchilar uchun / AI va dasturlar
+  Musodan so'rash -> savol yozish -> qoida asosida javob
 
 Bepul limit: haftasiga 3 ta post. Limit tugasa, obuna haqida xabar beriladi.
 """
@@ -19,14 +21,16 @@ import os
 from generator import (
     FREE_POSTS_PER_WEEK,
     FORMAT_NAMES,
-    NICHES,
-    SALES_TIPS,
+    ROLES,
     TOPIC_NAMES,
     generate_plan,
     generate_post,
     generate_trial_reel,
     get_hooks,
-    mosi_answer,
+    get_tips,
+    muso_answer,
+    profile_region,
+    profile_role,
     score_virality,
     trial_verdict,
     week_key,
@@ -46,11 +50,13 @@ from telegram_api import answer_callback, send_message
 WEBAPP_URL = os.environ.get("WEBAPP_URL", "")
 
 MAIN_MENU_TEXT = (
-    "👋 <b>Rekoson SMM</b> — cho'ntakdagi SMM bo'limingiz!\n\n"
-    "Oziq-ovqat do'konlari va ovqatlanish maskanlari uchun: "
-    "tayyor postlar, kontent reja, hookli ssenariylar va sotuv maslahatlari.\n\n"
-    "Avval <b>Biznes profili</b>ni to'ldiring — shunda har bir post "
-    "aynan sizning biznesingizga mos yoziladi.\n\n"
+    "👋 <b>Rekoson — DistroHub yordamchisi</b>\n\n"
+    "Distributsiya, dilerlik, ombor va savdo agentligi sohasidagilar, "
+    "shuningdek ishlab chiqaruvchilar uchun: shaxsiy brend postlari, "
+    "kontent reja, dilerlik va boshqaruv maslahatlari, AI va dasturlar "
+    "bo'yicha tavsiyalar.\n\n"
+    "Avval <b>Profil</b>ni to'ldiring — shunda maslahat va postlar "
+    "rolingizga mos beriladi.\n\n"
     "🆓 Bepul tarif: haftasiga 3 ta post + 1 haftalik reja namunasi."
 )
 
@@ -66,14 +72,16 @@ def _keyboard(buttons: list) -> dict:
 
 
 def _webapp_keyboard() -> dict:
-    kb = [[{"text": "🏠 Biznes profili", "callback_data": "profile"}],
-          [{"text": "✍️ Post generatori", "callback_data": "post"},
+    kb = [[{"text": "👤 Profil", "callback_data": "profile"}],
+          [{"text": "✍️ Shaxsiy brend posti", "callback_data": "post"},
            {"text": "🗓 Kontent reja", "callback_data": "plan"}],
-          [{"text": "🎬 Sinov Reels", "callback_data": "trial"},
-           {"text": "🗓 Hafta rejasi", "callback_data": "week"}],
           [{"text": "🎬 Hooklar", "callback_data": "hooks"},
-           {"text": "💰 Sotuv maslahatlari", "callback_data": "tips"}],
-          [{"text": "🤖 Mosi maslahati", "callback_data": "mosi"}]]
+           {"text": "🎬 Sinov Reels", "callback_data": "trial"}],
+          [{"text": "🤝 Dilerlik maslahatlari", "callback_data": "tips:dealer"}],
+          [{"text": "🏭 Ishlab chiqaruvchilar uchun", "callback_data": "tips:manufacturer"}],
+          [{"text": "🤖 AI va dasturlar", "callback_data": "tips:ai"}],
+          [{"text": "💬 Musodan so'rash", "callback_data": "muso"}],
+          [{"text": "✅ Hafta rejasi", "callback_data": "week"}]]
     if WEBAPP_URL:
         kb.append([{"text": "📱 Mini App ni ochish", "web_app": {"url": WEBAPP_URL}}])
     return {"inline_keyboard": kb}
@@ -94,36 +102,42 @@ def _send_menu(chat_id: int) -> None:
 # 3. Profil -> birinchi bepul post -> limit tugaganda Start taklifi
 # ---------------------------------------------------------------------------
 WELCOME_TEXT = (
-    "👋 <b>Assalomu alaykum! Rekoson SMM — cho'ntakdagi SMM bo'limingiz!</b>\n\n"
-    "Do'kon yoki kafengiz uchun har hafta tayyor postlar, kontent reja "
-    "va sotuv maslahatlari — siz faqat joylaysiz.\n\n"
-    "🎁 <b>Hozir bepul:</b> haftasiga 3 ta tayyor post + 1 haftalik reja namunasi.\n"
-    "🤖 <b>Mosi maslahatchi:</b> narx, aksiya, Direct javoblari bo'yicha savolingizga javob beradi.\n\n"
-    "Boshlash uchun biznes profilingizni to'ldiring — 1 daqiqa kifoya."
+    "👋 <b>Assalomu alaykum! Rekoson — DistroHub yordamchisi.</b>\n\n"
+    "Distributsiya, dilerlik, ombor va savdo agentligi sohasida "
+    "ishlaysizmi? Yoki ishlab chiqaruvchi bo'lib, diler va agentlar "
+    "bilan ishlaysizmi? Bu bot siz uchun:\n\n"
+    "✍️ <b>Shaxsiy brend:</b> tayyor postlar va haftalik kontent reja — "
+    "sahifangiz orqali ishonch va savdo.\n"
+    "🤝 <b>Dilerlik maslahatlari:</b> hudud, shartlar, ombor va agentlik tartibi.\n"
+    "🏭 <b>Ishlab chiqaruvchilar uchun:</b> diler tanlash, boshqarish, hisobot.\n"
+    "🤖 <b>AI va dasturlar:</b> CRM, ombor hisobi va elektron vositalar tavsiyalari.\n"
+    "💬 <b>Musodan so'rash:</b> savolingizga javob olasiz.\n\n"
+    "🎁 <b>Hozir bepul:</b> haftasiga 3 ta tayyor post + 1 haftalik reja namunasi.\n\n"
+    "Boshlash uchun profilingizni to'ldiring — 1 daqiqa kifoya."
 )
 
 PRICING_TEXT = (
     "💰 <b>Tariflar</b>\n\n"
     "🆓 <b>Bepul:</b> haftasiga 3 ta post + reja namunasi.\n\n"
     "⭐ <b>Start — 149 000 so'm/oy</b>\n"
-    "Haftasiga 5 ta post, to'liq kontent reja, hooklar, Mosi maslahati.\n"
-    "Kuniga ~5 000 so'm — bitta non narxida do'koningiz har kuni mijozlar oldida.\n\n"
+    "Haftasiga 5 ta post, to'liq kontent reja, hooklar, Muso maslahati.\n\n"
     "👑 <b>Biznes — 299 000 so'm/oy</b>\n"
-    "Start'dagi hammasiga qo'shimcha: haftalik hisobot va aksiya mexanikalari.\n\n"
-    "To'lov hozircha karta o'tkazmasi orqali. Obuna uchun Mosi'ga yozing — "
-    "savolingizni shu botda qoldiring."
+    "Start'dagi hammasiga qo'shimcha: haftalik hisobot va hamkorlik "
+    "e'lonlari bo'yicha yordam.\n\n"
+    "To'lov hozircha karta o'tkazmasi orqali. Obuna uchun savolingizni "
+    "shu botda qoldiring."
 )
 
 SAMPLE_POST_TEXT = (
-    "👀 <b>Namuna post — Nodir Market uslubida</b>\n\n"
-    "🛒 <b>Bugun do'konimizda yangi mahsulotlar keldi!</b>\n\n"
-    "Yangi sabzavotlar, non va sut mahsulotlari — barchasi bugun ertalab yetkazildi. "
-    "Mahallamiz do'koni sifatida sifat va arzon narxga kafolat beramiz.\n\n"
-    "📍 Shahrixon, maktab ro'parasida\n"
-    "📲 Buyurtma uchun Direct'ga yozing — eltib beramiz!\n\n"
-    "📊 Viral ball: 72/100 — hook kuchli, lekin narx qo'shsangiz yana yuqori bo'ladi.\n\n"
-    "Sizning do'koningiz uchun ham shunday postlar — 1 daqiqada profil to'ldiring, "
-    "birinchi postingizni hozir oling."
+    "👀 <b>Namuna post — savdo agenti sahifasi uslubida</b>\n\n"
+    "📦 <b>Yangi mahsulot omborimizga keldi!</b>\n\n"
+    "Hududimizdagi do'konlar uchun barqaror yetkazib berish va aniq "
+    "shartlar bilan ishlaymiz. Narxlar ro'yxatini olish uchun yozing.\n\n"
+    "📍 Andijon viloyati\n"
+    "📲 Aloqa uchun yozing — batafsil gaplashamiz.\n\n"
+    "📊 Viral ball: 72/100 — hook kuchli, aniq shart qo'shsangiz yana yuqori bo'ladi.\n\n"
+    "Sizning sahifangiz uchun ham shunday postlar — 1 daqiqada profil "
+    "to'ldiring, birinchi postingizni hozir oling."
 )
 
 
@@ -154,14 +168,15 @@ def _send_sample(chat_id: int) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Profil suhbati
+# Profil suhbati: nom -> rol -> hudud -> telefon -> mahsulot yo'nalishi
+# Eski maydonlar (niche/address) ham yoziladi — storage buzilmasligi uchun.
 # ---------------------------------------------------------------------------
 PROFILE_STEPS = [
-    ("name", "Biznesingiz nomi nima? (masalan: Nodir Market)"),
-    ("niche", "Biznesingiz qaysi turga kiradi?"),
-    ("address", "Manzilingiz qayerda? (masalan: Shahrixon, maktab ro'parasida)"),
-    ("phone", "Mijozlar bog'lanadigan telefon raqamingiz?"),
-    ("product", "Asosiy mahsulot yoki xizmatingiz nima? (masalan: yangi sabzavotlar, bolalar kiyimlari)"),
+    ("name", "Ismingiz yoki kompaniyangiz nomi nima?"),
+    ("role", "Siz qaysi roldasiz?"),
+    ("region", "Qaysi hududda ishlaysiz? (masalan: Andijon viloyati, Shahrixon tumani)"),
+    ("phone", "Hamkorlar bog'lanadigan telefon raqamingiz?"),
+    ("product", "Mahsulot yo'nalishingiz nima? (masalan: oziq-ovqat, qurilish materiallari, maishiy kimyo)"),
 ]
 
 
@@ -180,6 +195,8 @@ def _next_profile_step(profile: dict) -> str | None:
     current = profile.get("_state")
     if current is None:
         return keys[0]
+    # Eski holat nomlari yangi tuzilmaga moslanadi
+    current = {"niche": "role", "address": "region"}.get(current, current)
     idx = keys.index(current)
     return keys[idx + 1] if idx + 1 < len(keys) else None
 
@@ -188,21 +205,24 @@ def _start_profile(chat_id: int, user_id: int) -> None:
     profile = get_profile(user_id)
     profile["_state"] = "name"
     save_profile(user_id, profile)
-    send_message(chat_id, "🏠 <b>Biznes profili</b>\n\n" + PROFILE_STEPS[0][1], _back_keyboard())
+    send_message(chat_id, "👤 <b>Profil</b>\n\n" + PROFILE_STEPS[0][1], _back_keyboard())
 
 
 def _finish_profile(chat_id: int, user_id: int, profile: dict) -> None:
     profile.pop("_state", None)
+    # Eski maydonlarni ham sinxron saqlash (orqaga moslik)
+    profile["niche"] = profile.get("role", profile.get("niche", ""))
+    profile["address"] = profile.get("region", profile.get("address", ""))
     save_profile(user_id, profile)
-    niche = NICHES.get(profile.get("niche", "other"), "")
+    role = ROLES.get(profile_role(profile), "")
     text = (
         "✅ <b>Profil tayyor!</b>\n\n"
-        f"🏪 {profile.get('name', '')}\n"
-        f"📌 {niche}\n"
-        f"📍 {profile.get('address', '')}\n"
+        f"👤 {profile.get('name', '')}\n"
+        f"📌 {role}\n"
+        f"📍 {profile_region(profile)}\n"
         f"📲 {profile.get('phone', '')}\n"
-        f"🛒 {profile.get('product', '')}\n\n"
-        "Endi <b>Post generatori</b>dan tayyor post oling — "
+        f"📦 {profile.get('product', '')}\n\n"
+        "Endi <b>Shaxsiy brend posti</b> bo'limidan tayyor post oling — "
         "hamma matn shu profilga mos yoziladi.\n\n"
         "🎁 Sizda bu hafta <b>3 ta bepul post</b> bor — birinchi postni hozir oling.\n"
         "Haftasiga 5 ta post va haftalik hisobot kerak bo'lsa, "
@@ -212,12 +232,12 @@ def _finish_profile(chat_id: int, user_id: int, profile: dict) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Post generatori
+# Shaxsiy brend: post generatori
 # ---------------------------------------------------------------------------
 def _ask_post_topic(chat_id: int) -> None:
     buttons = [[(name, f"topic:{key}")] for key, name in TOPIC_NAMES.items()]
     buttons.append([("⬅️ Asosiy menyu", "menu")])
-    send_message(chat_id, "✍️ <b>Post generatori</b>\n\nPost mavzusini tanlang:", _keyboard(buttons))
+    send_message(chat_id, "✍️ <b>Shaxsiy brend posti</b>\n\nPost mavzusini tanlang:", _keyboard(buttons))
 
 
 def _ask_post_format(chat_id: int, user_id: int) -> None:
@@ -240,10 +260,10 @@ def _deliver_post(chat_id: int, user_id: int) -> None:
             chat_id,
             "🆓 Bepul limit tugadi — bu hafta 3 ta post oldingiz.\n\n"
             "⭐ <b>Start — 149 000 so'm/oy:</b> haftasiga 5 ta post, "
-            "to'liq kontent reja, hooklar, Mosi maslahati.\n"
+            "to'liq kontent reja, hooklar, Muso maslahati.\n"
             "👑 <b>Biznes — 299 000 so'm/oy:</b> Start + haftalik hisobot.\n\n"
-            "Obuna uchun Mosi'ga yozing — savolingizni shu botda qoldiring. "
-            "Hozircha <b>Kontent reja</b> va <b>Hooklar</b> bo'limlari ochiq!",
+            "Obuna uchun savolingizni shu botda qoldiring. "
+            "Hozircha <b>Kontent reja</b>, <b>Hooklar</b> va maslahatlar bo'limlari ochiq!",
             _webapp_keyboard(),
         )
         return
@@ -275,14 +295,13 @@ def _send_plan(chat_id: int, user_id: int) -> None:
             f"{day['topic']}\n"
             f"🎯 {day['sells']}\n"
         )
-    lines.append("Har bir kunning to'liq matnini <b>Post generatori</b>dan oling.")
+    lines.append("Har bir kunning to'liq matnini <b>Shaxsiy brend posti</b> bo'limidan oling.")
     send_message(chat_id, "\n".join(lines), _webapp_keyboard())
 
 
 def _send_hooks(chat_id: int, user_id: int) -> None:
     profile = get_profile(user_id)
-    niche = profile.get("niche") or "grocery"
-    hooks = get_hooks(niche)
+    hooks = get_hooks(profile_role(profile))
     lines = ["🎬 <b>Hooklar — Reelsning birinchi 3 soniyasi</b>\n"]
     for i, hook in enumerate(hooks, 1):
         score = score_virality(hook)["score"]
@@ -294,9 +313,16 @@ def _send_hooks(chat_id: int, user_id: int) -> None:
     send_message(chat_id, "\n".join(lines), _webapp_keyboard())
 
 
-def _send_tips(chat_id: int) -> None:
-    lines = ["💰 <b>Sotuv maslahatlari</b>\n"]
-    for tip in SALES_TIPS:
+TIPS_TITLES = {
+    "dealer": "🤝 <b>Dilerlik maslahatlari</b>",
+    "manufacturer": "🏭 <b>Ishlab chiqaruvchilar uchun</b>",
+    "ai": "🤖 <b>AI va dasturlar</b>",
+}
+
+
+def _send_tips(chat_id: int, section: str = "dealer") -> None:
+    lines = [TIPS_TITLES.get(section, TIPS_TITLES["dealer"]) + "\n"]
+    for tip in get_tips(section):
         lines.append(f"<b>{tip['title']}</b>\n{tip['text']}\n")
     send_message(chat_id, "\n".join(lines), _webapp_keyboard())
 
@@ -314,9 +340,9 @@ def _ask_trial(chat_id: int, user_id: int) -> None:
         "Reels avval obunachi bo'lmaganlarga ko'rsatiladi — "
         "natija yaxshi bo'lsa, keyin asosiy lentaga chiqarasiz.\n\n"
         "Reels mavzusini yoki kadr tavsifini yozing. Masalan:\n"
-        "• Yangi kelgan nonushta mahsulotlari\n"
-        "• Shanba aksiyasi — 2 tasini ol, 3-si bepul\n"
-        "• Kuryer eltib berish xizmati",
+        "• Yangi mahsulot omborga keldi\n"
+        "• Marshrut kuni — do'konlarga yetkazib berish\n"
+        "• Hamkorlik taklifi — yangi dilerlar uchun",
         _back_keyboard(),
     )
 
@@ -434,20 +460,20 @@ def _ask_edit_plan(chat_id: int, user_id: int, idx: int) -> None:
     )
 
 
-def _ask_mosi(chat_id: int, user_id: int) -> None:
+def _ask_muso(chat_id: int, user_id: int) -> None:
     profile = get_profile(user_id)
-    profile["_state"] = "mosi"
+    profile["_state"] = "muso"
     save_profile(user_id, profile)
     send_message(
         chat_id,
-        "🤖 <b>Mosi maslahati</b>\n\n"
-        "Men — sizning SMM menejeringiz o'rnida ishlaydigan maslahatchi. "
-        "Biznesingizni bilaman, shuning uchun maslahatim ham shunga mos.\n\n"
+        "💬 <b>Musodan so'rash</b>\n\n"
+        "Men — Muso, DistroHub yordamchisiman. Profilingizni bilaman, "
+        "shuning uchun maslahatim ham rolingizga mos.\n\n"
         "Savolingizni yozing. Masalan:\n"
-        "• Narxni qanday e'lon qilaman?\n"
-        "• Reels uchun g'oya bering\n"
-        "• Aksiyani qanday o'tkazaman?\n"
-        "• Direct'ga qanday javob beraman?",
+        "• Hududni qanday tanlayman?\n"
+        "• Dilerni qanday tanlayman?\n"
+        "• Shaxsiy brendni qanday quraman?\n"
+        "• Ombor hisobini qaysi dasturda yuritaman?",
         _back_keyboard(),
     )
 
@@ -521,19 +547,23 @@ def handle_update(update: dict) -> None:
         _send_week_approval(chat_id, user_id)
         return
 
-    if state == "mosi":
+    if state in ("muso", "mosi"):  # eski holat nomi ham qabul qilinadi
         profile.pop("_state", None)
         save_profile(user_id, profile)
-        send_message(chat_id, f"🤖 <b>Mosi:</b>\n\n{mosi_answer(text, profile)}", _webapp_keyboard())
+        send_message(chat_id, f"💬 <b>Muso:</b>\n\n{muso_answer(text, profile)}", _webapp_keyboard())
         return
 
-    if state in ("name", "address", "phone", "product"):
+    # Profil qadamlari (eski holat nomlari ham qabul qilinadi)
+    state = {"address": "region"}.get(state, state)
+    if state in ("name", "region", "phone", "product"):
         profile[state] = text
-        nxt = _next_profile_step(profile)
-        if nxt == "niche":
-            profile["_state"] = "niche"
+        if state == "region":
+            profile["address"] = text
+        nxt = _next_profile_step({**profile, "_state": state})
+        if nxt == "role":
+            profile["_state"] = "role"
             save_profile(user_id, profile)
-            buttons = [[(name, f"niche:{key}")] for key, name in NICHES.items()]
+            buttons = [[(name, f"role:{key}")] for key, name in ROLES.items()]
             send_message(chat_id, PROFILE_STEPS[1][1], _keyboard(buttons))
         elif nxt is None:
             _finish_profile(chat_id, user_id, profile)
@@ -563,11 +593,12 @@ def _handle_callback(chat_id: int, user_id: int, data: str) -> None:
         _send_pricing(chat_id)
     elif data == "profile":
         _start_profile(chat_id, user_id)
-    elif data.startswith("niche:"):
+    elif data.startswith(("role:", "niche:")):  # eski callback ham qabul qilinadi
         profile = get_profile(user_id)
-        profile["niche"] = data.split(":", 1)[1]
-        nxt = _next_profile_step(profile)
-        profile["_state"] = nxt
+        role = data.split(":", 1)[1]
+        profile["role"] = role
+        profile["niche"] = role
+        profile["_state"] = "region"
         save_profile(user_id, profile)
         send_message(chat_id, _profile_step_text(profile), _back_keyboard())
     elif data == "post":
@@ -599,9 +630,10 @@ def _handle_callback(chat_id: int, user_id: int, data: str) -> None:
         _ask_edit_plan(chat_id, user_id, idx)
     elif data == "hooks":
         _send_hooks(chat_id, user_id)
-    elif data == "tips":
-        _send_tips(chat_id)
-    elif data == "mosi":
-        _ask_mosi(chat_id, user_id)
+    elif data == "tips" or data.startswith("tips:"):
+        section = data.split(":", 1)[1] if ":" in data else "dealer"
+        _send_tips(chat_id, section)
+    elif data in ("muso", "mosi"):  # eski callback ham qabul qilinadi
+        _ask_muso(chat_id, user_id)
     else:
         _send_menu(chat_id)

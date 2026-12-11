@@ -1,4 +1,4 @@
-// Rekoson SMM Mini App — bot bilan bir xil /api endpointlarni chaqiradi.
+// Rekoson — DistroHub yordamchisi: Mini App — bot bilan bir xil /api endpointlarni chaqiradi.
 // Telegram ichida ochilganda Telegram.WebApp ishlaydi, brauzerda ochilganda
 // oddiy veb-sahifa sifatida ham ishlaydi (demo rejimi).
 
@@ -8,11 +8,11 @@
 
   var PROFILE_KEY = "rekoson_profile";
   var DEMO_PROFILE = {
-    name: "Nodir Market",
-    niche: "grocery",
-    address: "Shahrixon, maktab ro'parasida",
-    phone: "+99893 577 32 72",
-    product: "yangi sabzavotlar, bolalar va ayollar kiyimlari"
+    name: "Jasur — savdo agenti",
+    niche: "agent",
+    address: "Andijon viloyati, Shahrixon tumani",
+    phone: "+99890 123 45 67",
+    product: "oziq-ovqat mahsulotlari"
   };
 
   function getProfile() {
@@ -28,17 +28,21 @@
 
   function fillProfileForm(p) {
     document.getElementById("p-name").value = p.name || "";
-    document.getElementById("p-niche").value = p.niche || "grocery";
+    document.getElementById("p-niche").value = p.role || p.niche || "dealer";
     document.getElementById("p-address").value = p.address || "";
     document.getElementById("p-phone").value = p.phone || "";
     document.getElementById("p-product").value = p.product || "";
   }
 
   function readProfileForm() {
+    var role = document.getElementById("p-niche").value;
+    var region = document.getElementById("p-address").value.trim();
     return {
       name: document.getElementById("p-name").value.trim(),
-      niche: document.getElementById("p-niche").value,
-      address: document.getElementById("p-address").value.trim(),
+      role: role,
+      niche: role,
+      region: region,
+      address: region,
       phone: document.getElementById("p-phone").value.trim(),
       product: document.getElementById("p-product").value.trim()
     };
@@ -74,7 +78,7 @@
   fillProfileForm(getProfile());
   document.getElementById("save-profile").addEventListener("click", function () {
     var p = readProfileForm();
-    if (!p.name) { alert("Biznes nomini yozing"); return; }
+    if (!p.name) { alert("Ism yoki kompaniya nomini yozing"); return; }
     setProfile(p);
     document.getElementById("profile-saved").hidden = false;
   });
@@ -236,38 +240,40 @@
     box.hidden = false; box.textContent = "Tayyorlanmoqda...";
     try {
       var profile = getProfile();
-      var data = await api("/api/hooks?niche=" + encodeURIComponent(profile.niche || "grocery"));
+      var data = await api("/api/hooks?role=" + encodeURIComponent(profile.role || profile.niche || "dealer"));
       var html = data.hooks.map(function (h, i) { return (i + 1) + ". \"" + esc(h) + "\""; }).join("\n");
       show(box, html);
     } catch (e) { box.textContent = "Xatolik: " + e.message; }
   });
-  document.getElementById("gen-tips").addEventListener("click", async function () {
+  document.querySelectorAll("button[data-tips]").forEach(function (btn) {
+   btn.addEventListener("click", async function () {
     var box = document.getElementById("tips-result");
     box.hidden = false; box.textContent = "Tayyorlanmoqda...";
     try {
-      var data = await api("/api/tips");
+      var data = await api("/api/tips?section=" + encodeURIComponent(btn.dataset.tips));
       var html = data.tips.map(function (t) { return "<b>" + esc(t.title) + "</b>\n" + esc(t.text); }).join("\n\n");
       show(box, html);
     } catch (e) { box.textContent = "Xatolik: " + e.message; }
+   });
   });
 
-  // Mosi
-  function askMosi(q) {
+  // Muso
+  function askMuso(q) {
     var box = document.getElementById("mosi-result");
-    box.hidden = false; box.textContent = "Mosi o'ylamoqda...";
-    api("/api/mosi", { profile: getProfile(), question: q })
-      .then(function (data) { show(box, "<h4>🤖 Mosi:</h4>" + esc(data.answer)); })
+    box.hidden = false; box.textContent = "Muso o'ylamoqda...";
+    api("/api/muso", { profile: getProfile(), question: q })
+      .then(function (data) { show(box, "<h4>💬 Muso:</h4>" + esc(data.answer)); })
       .catch(function (e) { box.textContent = "Xatolik: " + e.message; });
   }
   document.getElementById("ask-mosi").addEventListener("click", function () {
     var q = document.getElementById("mosi-q").value.trim();
     if (!q) { alert("Savolingizni yozing"); return; }
-    askMosi(q);
+    askMuso(q);
   });
   document.querySelectorAll(".chips button").forEach(function (b) {
     b.addEventListener("click", function () {
       document.getElementById("mosi-q").value = b.dataset.q;
-      askMosi(b.dataset.q);
+      askMuso(b.dataset.q);
     });
   });
 })();

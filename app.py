@@ -1,13 +1,13 @@
-"""Rekoson SMM — Flask servis: Telegram webhook + Mini App + API.
+"""Rekoson — DistroHub yordamchisi: Flask servis: Telegram webhook + Mini App + API.
 
   GET  /            -> Mini App (webapp/index.html)
   GET  /health     -> holat tekshiruvi
   POST /webhook    -> Telegram webhook (Bot API dan keladi)
   POST /api/post   -> {"profile": {...}, "topic": ..., "format": ...}
   POST /api/plan   -> {"profile": {...}}
-  GET  /api/hooks?niche=grocery
-  GET  /api/tips
-  POST /api/mosi   -> {"profile": {...}, "question": ...}
+  GET  /api/hooks?role=dealer
+  GET  /api/tips?section=dealer|manufacturer|ai
+  POST /api/muso   -> {"profile": {...}, "question": ...}
 
 Ishga tushirish (lokal):
   BOT_TOKEN=... flask --app app run --port 5000
@@ -27,14 +27,15 @@ from flask import Flask, jsonify, request, send_from_directory
 from bot import handle_update
 from generator import (
     FORMAT_NAMES,
-    NICHES,
-    SALES_TIPS,
+    ROLES,
     TOPIC_NAMES,
     generate_plan,
     generate_post,
     generate_trial_reel,
     get_hooks,
-    mosi_answer,
+    get_tips,
+    muso_answer,
+    profile_role,
     score_virality,
     trial_verdict,
 )
@@ -58,7 +59,7 @@ def webapp_files(filename: str):
 
 @app.route("/health")
 def health():
-    return jsonify({"ok": True, "service": "rekoson-smm"})
+    return jsonify({"ok": True, "service": "rekoson-distrohub"})
 
 
 @app.route("/webhook", methods=["POST"])
@@ -76,10 +77,16 @@ def webhook():
 # ---------------------------------------------------------------------------
 def _profile_from_request(data: dict) -> dict:
     profile = data.get("profile") or {}
+    # Yangi maydonlar (role/region) va eski maydonlar (niche/address)
+    # ikkalasi ham qabul qilinadi — eski Mini App profillari buzilmaydi.
+    role = profile.get("role") or profile.get("niche") or "dealer"
+    region = profile.get("region") or profile.get("address") or ""
     return {
         "name": profile.get("name", ""),
-        "niche": profile.get("niche", "grocery"),
-        "address": profile.get("address", ""),
+        "role": role,
+        "niche": role,
+        "region": region,
+        "address": region,
         "phone": profile.get("phone", ""),
         "product": profile.get("product", ""),
     }
@@ -104,22 +111,25 @@ def api_plan():
 
 @app.route("/api/hooks")
 def api_hooks():
-    niche = request.args.get("niche", "grocery")
-    return jsonify({"ok": True, "niche": NICHES.get(niche, niche), "hooks": get_hooks(niche)})
+    role = request.args.get("role") or request.args.get("niche") or "dealer"
+    role = profile_role({"role": role})
+    return jsonify({"ok": True, "role": ROLES.get(role, role), "hooks": get_hooks(role)})
 
 
 @app.route("/api/tips")
 def api_tips():
-    return jsonify({"ok": True, "tips": SALES_TIPS})
+    section = request.args.get("section", "dealer")
+    return jsonify({"ok": True, "section": section, "tips": get_tips(section)})
 
 
-@app.route("/api/mosi", methods=["POST"])
-def api_mosi():
+@app.route("/api/muso", methods=["POST"])
+@app.route("/api/mosi", methods=["POST"])  # eski Mini App uchun
+def api_muso():
     data = request.get_json(force=True, silent=True) or {}
     question = data.get("question", "")
     if not question.strip():
         return jsonify({"ok": False, "error": "Savol bo'sh"}), 400
-    return jsonify({"ok": True, "answer": mosi_answer(question, _profile_from_request(data))})
+    return jsonify({"ok": True, "answer": muso_answer(question, _profile_from_request(data))})
 
 
 @app.route("/api/trial", methods=["POST"])
